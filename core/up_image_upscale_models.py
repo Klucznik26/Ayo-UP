@@ -4,6 +4,7 @@ import shutil
 import zipfile
 
 from config.settings import load_settings, save_settings
+from core.up_scale_planner import detect_profile
 
 
 MODELS_DIR = Path.home() / '.local' / 'share' / 'ayo-up' / 'models'
@@ -44,7 +45,24 @@ def find_model_directories(model_dir: Path) -> list[Path]:
 
 
 def is_runnable_model(model_dir: Path) -> bool:
-    return find_engine_binary(model_dir) is not None and bool(find_model_directories(model_dir))
+    engine = find_engine_binary(model_dir)
+    if engine is None:
+        return False
+    try:
+        _compatible_directory(engine, find_model_directories(model_dir))
+        return True
+    except RuntimeError:
+        return False
+
+
+def _compatible_directory(engine, model_dirs):
+    for directory in model_dirs:
+        try:
+            detect_profile(engine, directory)
+        except RuntimeError:
+            continue
+        return directory
+    raise RuntimeError(f'No compatible weights for {engine.name}')
 
 
 def get_model_directories() -> list[Path]:
@@ -93,7 +111,7 @@ def get_active_model_config() -> tuple[str, Path, Path]:
     model_dirs = find_model_directories(model_dir)
     if engine_bin is None or not model_dirs:
         raise RuntimeError(f'Active model {active_name} is not runnable')
-    return active_name, engine_bin, model_dirs[0]
+    return active_name, engine_bin, _compatible_directory(engine_bin, model_dirs)
 
 
 def _validate_archive_members(archive: zipfile.ZipFile) -> None:
