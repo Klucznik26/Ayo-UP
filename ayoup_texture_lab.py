@@ -67,10 +67,15 @@ def texture(path, material, width=120, height=1320):
 
 
 with tempfile.TemporaryDirectory(prefix='ayoup-textures-') as tmp:
-    original_init = MainUI.__init__
+    # AyoUP 1.7.1 builds its workspace asynchronously via QTimer.
+    # Hook the actual workspace construction rather than the window constructor.
+    hook_name = '_build_ui' if hasattr(MainUI, '_build_ui') else '__init__'
+    original_build = getattr(MainUI, hook_name)
 
-    def instrumented_init(self, *args, **kwargs):
-        original_init(self, *args, **kwargs)
+    def instrumented_build(self, *args, **kwargs):
+        original_build(self, *args, **kwargs)
+        if hasattr(self, '_texture_lab_shortcuts'):
+            return
         panel = self.findChild(QFrame, 'narrowPanel')
         if panel is None:
             print('Tester: nie znaleziono QFrame#narrowPanel; aplikacja działa bez zmian.', flush=True)
@@ -106,6 +111,6 @@ with tempfile.TemporaryDirectory(prefix='ayoup-textures-') as tmp:
         select(1)
         print('F6: następna | Shift+F6: poprzednia | F7: oryginalny motyw', flush=True)
 
-    MainUI.__init__ = instrumented_init
+    setattr(MainUI, hook_name, instrumented_build)
     sys.argv = [str(LAUNCHER)]
     runpy.run_path(str(LAUNCHER), run_name='__main__')
