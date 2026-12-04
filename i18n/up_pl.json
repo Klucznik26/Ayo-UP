@@ -1,6 +1,8 @@
 {
   "app_title": "Ayo Up",
   "open_image": "Otwórz obraz lub folder",
+  "source_file": "Plik",
+  "source_folder": "Folder",
   "open_files": "Wybierz pliki...",
   "open_folder": "Wybierz folder...",
   "select_output": "Wybierz katalog zapisu",
