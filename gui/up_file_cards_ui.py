@@ -1,0 +1,246 @@
+"""Compact, thumbnail-free file cards for the AyoUP processing queue."""
+import os
+from collections import OrderedDict
+
+from PySide6.QtCore import QElapsedTimer, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QImageReader, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate
+
+from core.up_theme_selector_logic import ThemeSelectorLogic
+from gui.up_silver_orbit_ui import paint_silver_orbit
+
+
+PATH_ROLE = int(Qt.ItemDataRole.UserRole)
+STATUS_ROLE = PATH_ROLE + 1
+
+
+def _mix(a, b, amount):
+    return QColor.fromRgbF(
+        a.redF()*(1-amount)+b.redF()*amount,
+        a.greenF()*(1-amount)+b.greenF()*amount,
+        a.blueF()*(1-amount)+b.blueF()*amount,
+    )
+
+
+def _color(theme, key, palette, role):
+    value = QColor(theme[key])
+    return value if value.isValid() else palette.color(role)
+
+
+def _file_size(size):
+    if size is None:
+        return "—"
+    value = float(size)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if value < 1024 or unit == "TiB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+
+
+class FileCardDelegate(QStyledItemDelegate):
+    def __init__(self, view):
+        super().__init__(view)
+        self.view = view
+        self.metadata = OrderedDict()
+
+    def sizeHint(self, option, index):
+        return QSize(100, 54)
+
+    def details(self, path):
+        if not path:
+            return "—", "—"
+        if path in self.metadata:
+            self.metadata.move_to_end(path)
+            return self.metadata[path]
+        try:
+            size = os.stat(path).st_size
+            resolution = QImageReader(path).size()
+            dims = f"{resolution.width()} × {resolution.height()}" if resolution.isValid() else "—"
+        except OSError:
+            size, dims = None, "—"
+        result = dims, _file_size(size)
+        self.metadata[path] = result
+        if len(self.metadata) > 2048:
+            self.metadata.popitem(last=False)
+        return result
+
+    def paint(self, painter, option, index):
+        path = index.data(PATH_ROLE) or ""
+        filename = os.path.basename(path) if path else str(index.data() or "")
+        stem, extension = os.path.splitext(filename)
+        fmt = extension.lstrip(".").upper()
+        if fmt == "JPG":
+            fmt = "JPEG"
+        if not fmt:
+            fmt = "—"
+        resolution, size = self.details(path)
+        status = index.data(STATUS_ROLE)
+        theme = ThemeSelectorLogic.get_theme()
+        pal = option.palette
+        surface = _color(theme, "field_alt_bg", pal, QPalette.ColorRole.Base)
+        text = _color(theme, "text", pal, QPalette.ColorRole.Text)
+        muted = _color(theme, "text_muted", pal, QPalette.ColorRole.Text)
+        accent = _color(theme, "accent", pal, QPalette.ColorRole.Highlight)
+        border = _color(theme, "border", pal, QPalette.ColorRole.Mid)
+        is_light = surface.lightnessF() > .55
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        hovered = self.view.hover_row == index.row() and self.view.isEnabled()
+        fill = _mix(surface, accent, .18 if selected else .09 if hovered else .025)
+        outline = accent if selected else _mix(border, accent, .45) if hovered else border
+        formats_dark = {"JPEG": "#E2B77E", "PNG": "#83D7BA", "WEBP": "#9BC5EE"}
+        formats_light = {"JPEG": "#87521C", "PNG": "#216B4C", "WEBP": "#315F91"}
+        ink = (formats_light if is_light else formats_dark).get(fmt, text)
+        rect = QRectF(option.rect).adjusted(3, 3, -3, -3)
+        if rect.width() < 65:
+            return
+        painter.save()
+        try:
+            painter.setClipRect(option.rect)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            # A brief slide-in on shuffle; the list keeps its real selection.
+            progress = self.view.reorder_progress()
+            if progress < 1:
+                painter.setOpacity(.40 + .60*progress)
+                painter.translate((1-progress)*8, 0)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0,0,0,26 if is_light else 75))
+            painter.drawRoundedRect(rect.translated(0,1.5), 7, 7)
+            painter.setBrush(fill)
+            painter.setPen(QPen(outline, 1.4 if selected else 1))
+            painter.drawRoundedRect(rect, 7, 7)
+
+            title_font = QFont(option.font)
+            title_font.setPixelSize(12)
+            title_font.setWeight(QFont.Weight.Medium)
+            small_font = QFont(option.font)
+            small_font.setPixelSize(10)
+            small_font.setWeight(QFont.Weight.Normal)
+            tag_font = QFont(small_font)
+            tag_font.setBold(True)
+
+            painter.setFont(tag_font)
+            tag_w = max(37, painter.fontMetrics().horizontalAdvance(fmt)+12)
+            tag = QRectF(rect.right()-8-tag_w, rect.top()+7, tag_w, 17)
+            painter.setPen(QPen(ink, .8))
+            painter.setBrush(_mix(surface, ink, .08))
+            painter.drawRoundedRect(tag, 4, 4)
+            painter.setPen(ink)
+            painter.drawText(tag, Qt.AlignmentFlag.AlignCenter, fmt)
+
+            title_rect = QRectF(rect.left()+9, rect.top()+5,
+                                max(0, tag.left()-rect.left()-16), 20)
+            painter.setFont(title_font)
+            painter.setPen(text)
+            name = painter.fontMetrics().elidedText(stem or filename, Qt.TextElideMode.ElideMiddle, int(title_rect.width()))
+            painter.drawText(title_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, name)
+
+            painter.setFont(small_font)
+            painter.setPen(muted)
+            bottom = QRectF(rect.left()+9, rect.top()+26, rect.width()-18, 15)
+            if status:
+                mark = "✓" if status == "done" else "!"
+                painter.setPen(accent if status == "done" else QColor(theme["danger"]))
+                painter.drawText(bottom, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, mark)
+                bottom.adjust(0, 0, -14, 0)
+                painter.setPen(muted)
+            size_width = painter.fontMetrics().horizontalAdvance(size)+2
+            painter.drawText(bottom, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, size)
+            dims_rect = bottom.adjusted(0,0,-size_width-6,0)
+            if dims_rect.width() > 0:
+                dims = painter.fontMetrics().elidedText(resolution, Qt.TextElideMode.ElideRight, int(dims_rect.width()))
+                painter.drawText(dims_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, dims)
+
+            if hovered and self.view.hover_clock.isValid():
+                track = QPainterPath()
+                inner = rect.adjusted(2,2,-2,-2)
+                track.arcMoveTo(QRectF(inner.right()-10, inner.top(),10,10), 90)
+                track.arcTo(QRectF(inner.right()-10, inner.top(),10,10),90,-90)
+                track.arcTo(QRectF(inner.right()-10,inner.bottom()-10,10,10),0,-90)
+                track.arcTo(QRectF(inner.left(),inner.bottom()-10,10,10),-90,-90)
+                track.arcTo(QRectF(inner.left(),inner.top(),10,10),180,-90)
+                track.closeSubpath()
+                paint_silver_orbit(painter, track, self.view.hover_clock.elapsed())
+        finally:
+            painter.restore()
+
+
+class FileCardList(QListWidget):
+    """Retains QListWidget's row API and paints only visible items."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.hover_row = -1
+        self.hover_clock = QElapsedTimer()
+        self.reorder_clock = QElapsedTimer()
+        self._timer = QTimer(self)
+        self._timer.setInterval(16)
+        self._timer.timeout.connect(self._tick)
+        self.card_delegate = FileCardDelegate(self)
+        self.setItemDelegate(self.card_delegate)
+        self.setUniformItemSizes(True)
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.verticalScrollBar().valueChanged.connect(self._clear_hover)
+
+    def set_paths(self, paths, shuffle=False):
+        statuses = {self.item(i).data(PATH_ROLE): self.item(i).data(STATUS_ROLE)
+                    for i in range(self.count())} if shuffle else {}
+        self._clear_hover()
+        self.clear()
+        if not shuffle:
+            self.card_delegate.metadata.clear()
+        for path in paths:
+            item = QListWidgetItem(os.path.basename(path))
+            item.setData(PATH_ROLE, path)
+            if statuses.get(path):
+                item.setData(STATUS_ROLE, statuses[path])
+            self.addItem(item)
+        if shuffle:
+            self.reorder_clock.start()
+            self._timer.start()
+
+    def set_result(self, path, success):
+        for i in range(self.count()):
+            item = self.item(i)
+            if item.data(PATH_ROLE) == path:
+                item.setData(STATUS_ROLE, "done" if success else "error")
+                break
+
+    def reorder_progress(self):
+        if not self.reorder_clock.isValid():
+            return 1.0
+        t = min(1.0, self.reorder_clock.elapsed()/320.0)
+        return 1.0-(1.0-t)**3
+
+    def _clear_hover(self, *_):
+        self.hover_row = -1
+        self.hover_clock.invalidate()
+        self.viewport().update()
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        row = self.indexAt(event.position().toPoint()).row()
+        if row != self.hover_row:
+            self.hover_row = row
+            if row >= 0:
+                self.hover_clock.start()
+                self._timer.start()
+            else:
+                self.hover_clock.invalidate()
+            self.viewport().update()
+
+    def leaveEvent(self, event):
+        self._clear_hover()
+        super().leaveEvent(event)
+
+    def _tick(self):
+        if not self.isVisible() or not self.isEnabled() or not self.viewport().underMouse():
+            self.hover_row = -1
+            self.hover_clock.invalidate()
+        if self.reorder_progress() >= 1:
+            self.reorder_clock.invalidate()
+        self.viewport().update()
+        if self.hover_row < 0 and not self.reorder_clock.isValid():
+            self._timer.stop()
