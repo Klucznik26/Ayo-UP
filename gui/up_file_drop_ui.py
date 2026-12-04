@@ -17,12 +17,14 @@ class FileDropUI(QFrame):
         self._preview_anim = None
         self._preview_path = None
         self.setObjectName('rightPanel')
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMinimumWidth(240)
         shadow = QGraphicsDropShadowEffect(self)
         shadow.setBlurRadius(30); shadow.setOffset(0, 6); shadow.setColor(QColor(0, 0, 0, 60))
         self.setGraphicsEffect(shadow)
         layout = QVBoxLayout(self); layout.setContentsMargins(15, 15, 15, 15)
         self.stack_host = QFrame(self)
+        self.stack_host.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.stack_host.setStyleSheet('background: transparent; border: none;')
         self.stack_layout = QStackedLayout(self.stack_host)
         self.stack_layout.setContentsMargins(0, 0, 0, 0)
@@ -31,31 +33,36 @@ class FileDropUI(QFrame):
         self.preview_label.setObjectName('dropArea')
         self.preview_label.setAlignment(Qt.AlignCenter)
         self.preview_label.setWordWrap(True)
-        self.preview_label.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.preview_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
         self.compare_widget = BeforeAfterCompareUI(self.stack_host)
         self.compare_widget.setObjectName('dropArea')
-        self.compare_widget.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.compare_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.stack_layout.addWidget(self.preview_label)
         self.stack_layout.addWidget(self.compare_widget)
         self.stack_layout.setCurrentWidget(self.preview_label)
-        layout.addWidget(self.stack_host, 0, Qt.AlignCenter)
+        layout.addWidget(self.stack_host, 1)
+        self.preview_label.viewport_resized.connect(self._resize_preview)
         self.retranslate_ui()
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        height = event.size().height(); drop_height = height - 30
-        if drop_height > 0:
-            drop_width = int(drop_height * (2 / 3))
-            panel_width = drop_width + 30
-            if self.width() != panel_width:
-                self.setFixedWidth(panel_width)
-            self.preview_label.setFixedSize(drop_width, drop_height)
-            self.compare_widget.setFixedSize(drop_width, drop_height)
-            if self._preview_path:
-                self.show_preview(self._preview_path)
+    def _resize_preview(self):
+        # The layout determines the viewport; never derive width from height.
+        # Keep the comparison widget and its divider intact on window resize.
+        if self.stack_layout.currentWidget() is not self.preview_label:
+            return
+        if self._preview_path and self.preview_label.width() > 0 and self.preview_label.height() > 0:
+            self._stop_preview_animation()
+            self.preview_label.setPixmap(self._get_preview_pixmap(self._preview_path))
+
+    def _stop_preview_animation(self):
+        if self._preview_anim is not None:
+            self._preview_anim.stop()
+        self.preview_label._next_pixmap = None
+        self.preview_label.set_rotation(0)
 
     def show_preview(self, image_path: str):
+        self._stop_preview_animation()
         self._preview_path = image_path
+        self.stack_layout.setCurrentWidget(self.preview_label)
         pixmap = self._get_preview_pixmap(image_path)
         self.preview_label.current_path = image_path
         self.preview_label.setPixmap(pixmap)
@@ -64,12 +71,16 @@ class FileDropUI(QFrame):
         self.stack_layout.setCurrentWidget(self.preview_label)
 
     def show_comparison(self, before_path: str, after_path: str):
+        self._stop_preview_animation()
         self._preview_path = before_path
         self.preview_label.current_path = before_path
         self.compare_widget.set_images(before_path, after_path)
         self.stack_layout.setCurrentWidget(self.compare_widget)
 
     def transition_preview(self, image_path: str):
+        if self.stack_layout.currentWidget() is not self.preview_label:
+            self.show_preview(image_path)
+            return
         self._preview_path = image_path
         pixmap = self._get_preview_pixmap(image_path)
         current = self.preview_label.pixmap()
