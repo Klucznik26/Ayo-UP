@@ -20,6 +20,8 @@ class UpController(QObject):
 
         control.files_requested.connect(core.load)
         control.run_requested.connect(core.start)
+        control.stop_requested.connect(core.request_stop)
+        control.resume_requested.connect(core.resume)
         drop.files_dropped.connect(core.load)
         files.selection_requested.connect(core.select)
         fan.sort_requested.connect(core.cycle_sort)
@@ -28,6 +30,7 @@ class UpController(QObject):
         core.queue_changed.connect(self._queue_changed)
         core.selection_changed.connect(self._selection_changed)
         core.busy_changed.connect(self._busy_changed)
+        core.run_state_changed.connect(self._run_state_changed)
         core.batch_started.connect(self._batch_started)
         core.item_started.connect(self._item_started)
         core.item_finished.connect(self._item_finished)
@@ -39,10 +42,14 @@ class UpController(QObject):
         if state.has_files:
             self._selection_changed(state)
         self._busy_changed(core.busy)
-        if core.busy:
+        self._run_state_changed()
+        if core.busy or core.paused:
             current, total = core.progress
             self.control.set_progress(current, total)
-            self.control.show_status(self._processing(current, total))
+            if core.paused:
+                self.control.show_status(self._paused_message())
+            elif not core.stopping:
+                self.control.show_status(self._processing(current, total))
 
     @Slot(object, bool)
     def _queue_changed(self, state, shuffle):
@@ -73,21 +80,39 @@ class UpController(QObject):
 
     @Slot(bool)
     def _busy_changed(self, busy):
-        self.control.set_busy(busy)
+        self.control.set_run_state(busy, self.core.stopping, self.core.paused)
         self.fan.setEnabled(not busy)
         self.files.setEnabled(not busy)
+
+    @Slot()
+    def _run_state_changed(self):
+        self.control.set_run_state(self.core.busy, self.core.stopping, self.core.paused)
+        if self.core.stopping:
+            message = self._tr('stopping_status')
+            self.control.show_status('Finishing current image…' if message == 'stopping_status' else message)
+        elif not self.core.busy and not self.core.paused and self.core.progress == (0, 0):
+            self.control.reset_progress()
+
+    def _paused_message(self):
+        message = self._tr('paused_status')
+        if message == 'paused_status':
+            message = 'Stopped: {}/{}'
+        return message.format(*self.core.progress)
 
     def _processing(self, current, total):
         return self._tr("processing").format(current, total)
 
     @Slot(int)
     def _batch_started(self, total):
-        self.control.set_progress(0, total)
-        self.control.show_status(self._processing(0, total))
+        current, _ = self.core.progress
+        self.control.set_progress(current, total)
+        if not self.core.stopping:
+            self.control.show_status(self._processing(current, total))
 
     @Slot(int, int, str)
     def _item_started(self, index, total, path):
-        self.control.show_status(self._processing(index, total))
+        if not self.core.stopping:
+            self.control.show_status(self._processing(index, total))
         current = self.core.state().current_index
         self.files.set_current(current)
         self.fan.set_current(current)
@@ -103,9 +128,16 @@ class UpController(QObject):
 
     @Slot(list)
     def _batch_finished(self, errors):
-        self.control.reset_progress()
         self.control.set_ready_state(self.core.state().is_ready_to_run)
         self._show_current()
+        if self.core.paused:
+            self.control.set_progress(*self.core.progress)
+            message = self._paused_message()
+            if errors:
+                message += '\n' + '\n'.join(errors[:3])
+            self.control.show_status(message)
+            return
+        self.control.reset_progress()
         if errors:
             self.control.show_status("\n".join(errors[:3]))
         else:
