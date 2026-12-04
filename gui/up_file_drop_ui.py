@@ -10,8 +10,9 @@ from gui.up_file_drop_widgets import FileDropImageUI
 class FileDropUI(QFrame):
     files_dropped = Signal(list)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, translate=None, theme_provider=None):
         super().__init__(parent)
+        self._tr = translate or SettingsLogic.tr
         self._preview_cache = {}
         self._preview_anim = None
         self._preview_path = None
@@ -26,7 +27,7 @@ class FileDropUI(QFrame):
         self.stack_layout = QStackedLayout(self.stack_host)
         self.stack_layout.setContentsMargins(0, 0, 0, 0)
         self.stack_layout.setStackingMode(QStackedLayout.StackingMode.StackOne)
-        self.preview_label = FileDropImageUI(on_drop=self.files_dropped.emit)
+        self.preview_label = FileDropImageUI(on_drop=self.files_dropped.emit, theme_provider=theme_provider)
         self.preview_label.setObjectName('dropArea')
         self.preview_label.setAlignment(Qt.AlignCenter)
         self.preview_label.setWordWrap(True)
@@ -109,9 +110,9 @@ class FileDropUI(QFrame):
         self.preview_label.set_rotation(0)
         self.compare_widget.clear_images()
         self.stack_layout.setCurrentWidget(self.preview_label)
-        self.preview_label.setText(SettingsLogic.tr('completed'))
+        self.preview_label.setText(self._tr('completed'))
 
     def retranslate_ui(self):
         if not self.preview_label.pixmap() or self.preview_label.pixmap().isNull():
-            if self.preview_label.text() != SettingsLogic.tr('completed'):
-                self.preview_label.setText(SettingsLogic.tr('open_image'))
+            if self.preview_label.text() != self._tr('completed'):
+                self.preview_label.setText(self._tr('open_image'))
