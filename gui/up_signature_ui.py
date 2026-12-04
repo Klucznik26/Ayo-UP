@@ -3,7 +3,7 @@ from pathlib import Path
 from random import randint
 
 from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QRadialGradient, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -14,16 +14,22 @@ class SignatureUI(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ayoSignature")
-        self.setFixedHeight(58)
+        self.setFixedHeight(68)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self._renderer = QSvgRenderer(
             str(Path(__file__).resolve().parents[1] / "assets" / "ayoup_signature.svg"),
             self,
         )
-        self._underline = QPainterPath(QPointF(70, 57))
-        self._underline.cubicTo(62, 70, 113, 69, 150, 61)
-        self._underline.cubicTo(185, 53, 221, 54, 250, 60)
+        # Exact centreline from AMBO's amber-signature.svg, with the same
+        # transform as the visible filled outline in ayoup_signature.svg.
+        track = QPainterPath(QPointF(18, 135))
+        track.cubicTo(-5, 209, 99, 168, 165, 146)
+        track.cubicTo(235, 122, 296, 128, 344, 142)
+        transform = QTransform()
+        transform.translate(32, -12)
+        transform.scale(.71, .51)
+        self._underline = transform.map(track)
         self._length = self._underline.length()
         self._clock = QElapsedTimer()
         self._idle = QTimer(self)
@@ -73,28 +79,24 @@ class SignatureUI(QWidget):
             # Deliberately ignore the selected theme, including the system palette.
             painter.fillRect(self.rect(), QColor("#000000"))
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            scale = min(max(0, self.width()-8)/320, self.height()/70)
+            scale = min(max(0, self.width()-8)/320, self.height()/88)
             if scale <= 0:
                 return
             painter.translate((self.width()-320*scale)/2,
-                              (self.height()-70*scale)/2)
+                              (self.height()-88*scale)/2)
             painter.scale(scale, scale)
             if self._renderer.isValid():
-                self._renderer.render(painter, QRectF(0, 0, 320, 70))
+                self._renderer.render(painter, QRectF(0, 0, 320, 88))
             else:
                 font = QFont(self.font())
                 font.setItalic(True)
                 font.setPixelSize(40)
                 painter.setFont(font)
-                painter.setPen(QColor("#C4CCD3"))
+                painter.setPen(QColor("#F6F8FB"))
                 painter.drawText(QRectF(0, 0, 320, 55),
                                  int(Qt.AlignmentFlag.AlignCenter), "AyoUP")
-            pen = QPen(QColor("#727781"))
-            pen.setWidthF(1.4)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawPath(self._underline)
+            # The variable-width flourish is part of the SVG artwork.
+            # Do not draw a second thin stroke over it.
 
             if not self._clock.isValid():
                 return
