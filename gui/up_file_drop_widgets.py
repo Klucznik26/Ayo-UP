@@ -18,8 +18,9 @@ THEME_DROP_RECIPES = {
 
 
 class FileDropImageUI(QLabel):
-    def __init__(self, parent=None, on_drop=None):
+    def __init__(self, parent=None, on_drop=None, *, theme_provider=None):
         super().__init__(parent)
+        self.theme_provider = theme_provider or ThemeSelectorLogic.get_theme
         self.on_drop = on_drop
         self.setAcceptDrops(True)
         self.current_path = None
@@ -51,7 +52,7 @@ class FileDropImageUI(QLabel):
         return float(match.group(1)) if match else fallback
 
     def _paint_drop_background(self):
-        theme = ThemeSelectorLogic.get_theme()
+        theme = self.theme_provider()
         recipe = THEME_DROP_RECIPES.get(theme.get('name', 'dark'), THEME_DROP_RECIPES['dark'])
         base_color = self._parse_color(theme.get(recipe['base_key']) or theme.get('bg_panel_alt'), self.palette().color(self.backgroundRole()))
         accent_color = self._parse_color(theme.get(recipe['primary_key']) or theme.get('accent'), self.palette().color(self.foregroundRole()))
