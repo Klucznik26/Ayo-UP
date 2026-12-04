@@ -94,7 +94,8 @@ class ImageUpscaleUI(QFrame):
             self.combo_upscaler.setCurrentText(current)
         self.combo_upscaler.blockSignals(False)
         self.combo_upscaler.setEnabled(bool(names) and not self._busy)
-        self.show_status('' if names else self._tr('no_model'))
+        if not self._busy:
+            self.show_status('' if names else self._tr('no_model'))
 
     def set_ready_state(self, enabled: bool):
         self._ready = bool(enabled)
