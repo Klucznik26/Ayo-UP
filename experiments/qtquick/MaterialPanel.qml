@@ -3,6 +3,7 @@ import QtQuick
 Item {
     id: root
     required property url shaderUrl
+    property real materialMode: 0.0
     property color materialColor: "#aaaeb2"
     property real grainStrength: 1.0
     property real chaos: 0.65
@@ -17,6 +18,7 @@ Item {
         anchors.fill: parent
         fragmentShader: root.shaderUrl
         property vector2d panelSize: Qt.vector2d(width, height)
+        property real materialMode: root.materialMode
         property color metalColor: root.materialColor
         property real grainStrength: root.grainStrength
         property real chaos: root.chaos
