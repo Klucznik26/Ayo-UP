@@ -98,5 +98,15 @@
   "sort_name": "Name",
   "sort_size": "Size",
   "sort_modified": "Modified",
-  "sort_resolution": "Resolution"
+  "sort_resolution": "Resolution",
+  "engine_manager": "Upscaler manager",
+  "engine_intro": "Official packages and trusted local ZIP archives. New engines are tested before installation.",
+  "engine_archive": "Install from ZIP…",
+  "engine_close": "Close",
+  "engine_verify": "Verify installed",
+  "engine_download": "Download & install",
+  "engine_installed": "Installed packages: {}",
+  "engine_trust": "Only install trusted archives. Compatibility testing executes the included program with your user permissions. Continue?",
+  "engine_failure": "Installation / verification failed:",
+  "engine_success": "Engine verified successfully."
 }
