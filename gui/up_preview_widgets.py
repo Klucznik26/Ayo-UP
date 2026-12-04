@@ -13,8 +13,9 @@ class PreviewFanUI(QWidget):
     sort_requested = Signal()
     step_requested = Signal(int)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, theme_provider=None):
         super().__init__(parent)
+        self.theme_provider = theme_provider or ThemeSelectorLogic.get_theme
         self.paths = []
         self._current = 0
         self._serial = 0
@@ -61,15 +62,23 @@ class PreviewFanUI(QWidget):
     def _sync_colors(self):
         if self._quick is None or self._root is None:
             return
-        theme = ThemeSelectorLogic.get_theme()
-        bg = QColor(theme['panel_bg'])
+        theme = self.theme_provider()
+        bg = QColor(theme.get('panel_bg', ''))
         if not bg.isValid():
             bg = self.palette().color(QPalette.ColorRole.Base)
-        accent = QColor(theme['accent'])
+        accent = QColor(theme.get('accent', ''))
         if not accent.isValid():
             accent = self.palette().color(QPalette.ColorRole.Highlight)
         self._quick.setClearColor(bg)
         self._root.setProperty("accent", accent)
+
+    def _fallback_accent(self):
+        color = QColor(self.theme_provider().get('accent', ''))
+        return color if color.isValid() else self.palette().color(QPalette.ColorRole.Highlight)
+
+    def refresh_style(self):
+        self._sync_colors()
+        self.update()
 
     def changeEvent(self, event):
         super().changeEvent(event)
@@ -148,7 +157,7 @@ class PreviewFanUI(QWidget):
                 painter.setBrush(QColor(0,0,0,110))
                 painter.drawRoundedRect(rect.translated(2,3),4,4)
                 painter.setBrush(QColor("#B7BEC4"))
-                painter.setPen(QPen(QColor("#72D4B8" if entry['selected'] else "#D0D5DA"), 2 if entry['selected'] else 1))
+                painter.setPen(QPen(self._fallback_accent() if entry['selected'] else QColor("#D0D5DA"), 2 if entry['selected'] else 1))
                 painter.drawRoundedRect(rect,4,4)
                 inner = rect.adjusted(4,4,-4,-4)
                 painter.fillRect(inner,QColor("#182423"))
