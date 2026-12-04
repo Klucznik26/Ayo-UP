@@ -12,23 +12,23 @@ from gui.up_file_dialog_ui import FileDialogTitleBar, _color
 # Original theme identities, now drawn as circular glass inserts instead of
 # hexagonal PNG badges. The backdrop hints at the actual theme palette.
 _ART = {
-    'dark': ('#101b25', '#315f91', '#b6d9fc',
+    'dark': ('#101319', '#42546D', '#DCEAFF',
              '<path d="M37 18a17 17 0 1 0 15 26A16 16 0 0 1 37 18Z" fill="currentColor" stroke="none"/>'
              '<path d="M53 17v8m-4-4h8M23 17v5m-2.5-2.5h5"/>'),
-    'light': ('#d4ad64', '#fff2ce', '#fff8e9',
+    'light': ('#896337', '#D4AD78', '#FFF8E9',
               '<circle cx="36" cy="36" r="11" fill="currentColor" stroke="none"/>'
               '<path d="M36 13v8m0 30v8M13 36h8m30 0h8M20 20l6 6m20 20 6 6M52 20l-6 6M26 46l-6 6"/>'),
-    'creative': ('#33101c', '#9d3542', '#ffb55b',
+    'creative': ('#211522', '#A95880', '#FFD1AF',
                  '<path d="M36 19c-17 0-22 20-9 29 10 7 25 0 25-11 0-9-9-14-16-9-5 4-2 11 4 11" stroke-width="4"/>'
                  '<circle cx="53" cy="20" r="2" fill="currentColor" stroke="none"/>'),
-    'relax': ('#345d3c', '#a8cf85', '#ecffd8',
+    'relax': ('#34483A', '#9DBA92', '#ECF5DD',
               '<path d="M17 51C17 31 34 19 55 18c0 23-10 38-28 37M17 55 44 29M30 43v-9M30 43h10" stroke-width="3"/>'),
-    'arctic': ('#102942', '#4b98c9', '#ecfaff',
+    'arctic': ('#0D1928', '#4B98C9', '#E2F2FF',
                '<path d="M36 13v46M16 24l40 24M16 48l40-24M30 19l6 6 6-6m-12 34 6-6 6 6M18 31l9-2-2-9m22 32-2-9 9-2M18 41l9 2-2 9m22-32-2 9 9 2"/>'),
-    'system': ('#102927', '#3e7773', '#d1f6eb',
+    'system': ('#303840', '#7C8996', '#F0F3F7',
                '<path d="M31 17h10l2 7 6 3 6-2 5 9-5 5v4l5 5-5 9-7-2-5 2-2 7H31l-2-7-5-2-7 2-5-9 5-5v-4l-5-5 5-9 6 2 6-3z" transform="translate(5 4) scale(.86)"/>'
                '<circle cx="36" cy="36" r="8"/>'),
-    'emerald': ('#071b17', '#087f61', '#b2ffe3',
+    'emerald': ('#0B1211', '#269B7C', '#B2FFE3',
                 '<path d="M26 16h20l12 14-22 27-22-27zM14 30h44M26 16l-6 14 16 27 16-27-6-14M36 16l-10 14 10 27 10-27z"/>'),
 }
 
