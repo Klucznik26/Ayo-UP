@@ -7,8 +7,8 @@ not yet the cross-process AyoHUB protocol.
 
 | Module | Import | Public surface |
 | --- | --- | --- |
-| UpCore | core.up_core.UpCore | load, select, step, cycle_sort, start, state, results, preview_paths, sort_mode, progress, busy, can_close, model operations |
-| UpControl | gui.up_image_upscale_ui.ImageUpscaleUI | files_requested, run_requested; set_ready_state, set_busy, set_progress, reset_progress, show_status, clear_status |
+| UpCore | core.up_core.UpCore | load, select, step, cycle_sort, start, request_stop, resume, state, results, preview_paths, sort_mode, progress, busy, stopping, paused, can_close, model operations |
+| UpControl | gui.up_image_upscale_ui.ImageUpscaleUI | files_requested, run_requested, stop_requested, resume_requested; set_ready_state, set_run_state, set_progress, reset_progress, show_status, clear_status |
 | ImageDrop | gui.up_file_drop_ui.FileDropUI | files_dropped; show_preview, show_comparison, transition_preview, reset_preview |
 | ImageFan | gui.up_panels_ui.ImageFanPanel | set_files, set_current, clear_files; sort_requested, step_requested |
 | FileList | gui.up_panels_ui.FileListPanel | set_files, set_current, set_result, clear_files; selection_requested |
@@ -71,15 +71,22 @@ drawing details, geometry and format colors remain in the widgets.
 UpCore requires a Qt event loop and can be used without creating any widgets.
 Signals:
 - queue_changed(state, shuffle), selection_changed(state), model_changed(state)
-- busy_changed(busy), batch_started(total)
+- busy_changed(busy), run_state_changed(), batch_started(total)
 - item_started(index, total, path), item_finished(index, total, path, output, error)
 - batch_finished(errors) after the worker thread has stopped
 
 Do not change models or replace/sort the queue during a batch. Do not destroy
 the core or its process while a job is active. The standalone shell defers a
 requested close until the batch finishes rather than calling QThread.terminate.
-There is not yet a cooperative cancellation API. Do not block the GUI thread
-waiting for batch_finished.
+request_stop() is cooperative: it lets the current image finish, then stops
+before starting another. run_state_changed() exposes stopping/paused states.
+After batch_finished, inspect paused: true means unprocessed paths remain.
+resume() continues the original job snapshot and progress, without repeating
+attempted images (including failed images). Scale, output directory and model
+are frozen for the paused job. Sorting changes display order only. Loading a
+new valid queue discards the paused job state, not any files already saved.
+Pause state is in memory only, not a persisted checkpoint across restarts.
+Do not block the GUI thread waiting for batch_finished.
 
 The existing engines and model configuration are process-global. This stage
 does not guarantee concurrent independent UpCore instances in one process.
@@ -98,7 +105,8 @@ python3 AyoUp.py
 
 The smoke tests mock the upscaler, so no GPU or model is required. They cover
 queue/selection/sort, asynchronous completion including a failed item, and
-workspace mounting without settings/signature/orbit. They do not prove the
+workspace mounting without settings/signature/orbit, repeated thread lifecycles,
+stop during an image, resume, and stop before worker startup. They do not prove the
 real engine works or the visual result on Wayland. Manually check the seven
 themes, file/folder/drop input, fan sorting and wheel, file row selection,
 real batch progress and results, comparison, and normal close. Run a small
