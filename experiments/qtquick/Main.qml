@@ -24,7 +24,7 @@ ApplicationWindow {
         {name: "Diament", tint: "#e0e9f4", mode: 2},
         {name: "Rubin", tint: "#bc1246", mode: 1},
         {name: "Bursztyn", tint: "#cb8016", mode: 3},
-        {name: "Sznury lniane", tint: "#b0a078", mode: 4},
+        {name: "Sznury lniane", tint: "#d9ccb0", mode: 4},
         {name: "Matowe mrożone szkło", tint: "#b3cbd2", mode: 5},
         {name: "Przegrzana stal", tint: "#64717d", mode: 6},
         {name: "Karbon", tint: "#252a32", mode: 7},
@@ -34,7 +34,8 @@ ApplicationWindow {
         {name: "Bazalt", tint: "#33383b", mode: 11},
         {name: "Chropowaty tytan", tint: "#888e96", mode: 12},
         {name: "Andezyt", tint: "#777771", mode: 13},
-        {name: "Ceglana pustynia", tint: "#b65b35", mode: 14}
+        {name: "Ceglana pustynia", tint: "#b65b35", mode: 14},
+        {name: "Wełna angora", tint: "#eee8da", mode: 15}
     ]
     property var selectedMaterial: materials[Math.max(0, material.currentIndex)]
     property color metal: selectedMaterial.tint
