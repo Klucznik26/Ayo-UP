@@ -1,9 +1,9 @@
 # AyoUP localization (1.9.0 development branch)
 
-The 49 supported UI locales each have 131 string keys. The English catalog
+The 49 supported UI locales each have 143 string keys. The English catalog
 defines the key set and placeholder contract. Every language includes the
 49 language names, the source selector, stop/resume, sorting, Emerald theme,
-comparison and engine manager. About text describes the four target scales.
+comparison, engine manager and quality settings. About text describes the four target scales.
 The version lives in config/version.py, not in translated text.
 
 Run before release and whenever a UI key is added:

@@ -127,3 +127,12 @@ ScalePlan describing the actual neural passes and any final downsample;
 get_supported_scales() lists available targets. Native scales are determined
 from recognized .param/.bin weight pairs in the selected model directory.
 See SCALE_PLANNER.md for engine-specific rules and limits.
+
+## Quality settings
+
+`QualityOptions(noise='auto', detail=100, protect_colors=False)` is immutable.
+`UpCore.get_quality_options()`, `set_quality_options(options)`,
+`get_noise_levels()` and `quality_changed` expose the settings to hosts.
+Options are snapshotted once per batch and reused when resuming.
+`UpQualitySettingsUI` is independently mountable via `ayoup_api`.
+See QUALITY_SETTINGS.md for exact processing semantics.

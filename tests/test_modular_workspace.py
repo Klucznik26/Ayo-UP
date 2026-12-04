@@ -13,6 +13,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
 from core.up_core import UpCore
+from core.up_quality_logic import QualityOptions
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from gui.up_workspace_ui import UpWorkspaceUI
 
@@ -136,9 +137,12 @@ class ModularWorkspaceTest(unittest.TestCase):
         timer.setSingleShot(True)
         timer.timeout.connect(loop.quit)
         requested = []
+        qualities = []
+        initial_quality = QualityOptions('auto', 65, True)
 
         def mock_process(path, output_dir, scale, *, quality=None):
             processed.append((path, output_dir, scale))
+            qualities.append(quality)
             if len(processed) == 1 and not release.wait(5):
                 raise RuntimeError("Test did not release first image")
             output = str(Path(output_dir) / ("result-" + Path(path).name))
@@ -172,6 +176,7 @@ class ModularWorkspaceTest(unittest.TestCase):
 
         with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
              patch.object(UpCore, "get_active_model_name", return_value="test"), \
+             patch.object(core, "get_quality_options", return_value=initial_quality) as get_quality, \
              patch.object(ImageUpscaleLogic, "process_single_image", side_effect=mock_process):
             self.assertTrue(core.load(self.paths))
             self.assertTrue(core.start(2, str(self.root)))
@@ -188,12 +193,15 @@ class ModularWorkspaceTest(unittest.TestCase):
             self.assertFalse(core.start(4, str(self.root)))
             # Display sorting must not reorder or restart the saved job.
             self.assertTrue(core.cycle_sort())
+            self.assertFalse(core.set_quality_options(QualityOptions('auto', 10, False)))
+            get_quality.return_value = QualityOptions('auto', 10, False)
             self.assertTrue(core.resume())
             await_batch()
             self.assertFalse(core.paused)
             self.assertEqual(core.progress, (2, 2))
             self.assertEqual([p for p, _, _ in processed], sorted(self.paths))
             self.assertTrue(all(scale == 2 for _, _, scale in processed))
+            self.assertEqual(qualities, [initial_quality, initial_quality])
             self.assertEqual(len(core.results()), 2)
             self.assertEqual(completed, [[], []])
             self.assertFalse(core.resume())

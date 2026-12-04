@@ -82,7 +82,7 @@ class TranslationTests(unittest.TestCase):
                                        "relax", "arctic", "emerald")
         } | {
             "sort_" + key for key in ("name", "size", "modified", "resolution")
-        } | {"run", "stop", "stopping", "resume", "compare_before", "compare_after"}
+        } | {"quality_" + key for key in ("auto", "off", "low", "medium", "high")} | {"run", "stop", "stopping", "resume", "compare_before", "compare_after"}
         self.assertTrue(required <= set(self.reference), required - set(self.reference))
 
     def test_no_stale_version_in_about(self):
