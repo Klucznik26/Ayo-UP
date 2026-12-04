@@ -353,6 +353,10 @@ class ThemeSelectorLogic:
         QPushButton#runButton {{ background-color: {t['run_btn_bg']}; color: {t['run_btn_color']}; border: {t['run_btn_border']}; font-weight: bold; }}
         QPushButton#runButton:hover {{ background-color: {t['run_btn_hover_bg']}; color: {t['run_btn_hover_color']}; border: {t['run_btn_hover_border']}; }}
         QPushButton#runButton:pressed {{ background-color: {t['run_btn_pressed_bg']}; color: {t['button_pressed_text']}; }}
+        QPushButton#runButton[batchState="running"] {{ background-color: #923A45; color: #FFFFFF; border: 1px solid #D76D7B; }}
+        QPushButton#runButton[batchState="running"]:hover {{ background-color: #AA4653; color: #FFFFFF; border: 1px solid #F7A4AE; }}
+        QPushButton#runButton[batchState="running"]:pressed {{ background-color: #73313B; color: #FFFFFF; }}
+        QPushButton#runButton[batchState="stopping"]:disabled {{ background-color: #5B4C35; color: #FFE0AF; border: 1px solid #A88A55; }}
         QPushButton#iconButton {{ background-color: transparent; border: none; color: {t['icon_color']}; font-size: 24px; border-radius: 10px; padding: 0; }}
         QPushButton#iconButton:hover {{ background-color: {t['hover']}; color: {t['title']}; }}
         QPushButton#iconButton[danger='true'] {{ color: {t['danger']}; }}
