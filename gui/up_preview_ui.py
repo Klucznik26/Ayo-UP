@@ -1,10 +1,9 @@
-from PySide6.QtCore import QSignalBlocker, Signal
-from PySide6.QtGui import QColor, Qt
-from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QLabel, QSizePolicy, QVBoxLayout
+"""Standalone right-column composition; its panels can also be mounted separately."""
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QSizePolicy, QVBoxLayout
 
-from core.up_settings_logic import SettingsLogic
-from gui.up_preview_widgets import PreviewFanUI
-from gui.up_file_cards_ui import FileCardList
+from gui.up_panels_ui import ImageFanPanel, FileListPanel
 from gui.up_signature_ui import SignatureUI
 
 
@@ -12,75 +11,56 @@ class PreviewUI(QFrame):
     sort_requested = Signal()
     step_requested = Signal(int)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, translate=None, language=None, theme_provider=None,
+                 orbit_painter=None, signature_factory=SignatureUI, sync_selection=True):
         super().__init__(parent)
-        self.setObjectName('rightPanel')
+        self.setObjectName("rightPanel")
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumWidth(260)
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(30); shadow.setOffset(0, 6); shadow.setColor(QColor(0, 0, 0, 60))
-        self.setGraphicsEffect(shadow)
-        layout = QVBoxLayout(self); layout.setContentsMargins(10, 10, 10, 10); layout.setSpacing(10)
-        self.top_glass = QFrame(); self.top_glass.setObjectName('glassPanel')
-        self.mid_glass = QFrame(); self.mid_glass.setObjectName('glassPanel')
-        self.bottom_glass = SignatureUI(self)
-        self.fan_ui = PreviewFanUI(); self.fan_ui.hide()
-        if self.fan_ui.uses_quick:
-            # QWidget graphics effects cannot reliably capture a Quick render target.
-            self.setGraphicsEffect(None)
-        self.fan_ui.sort_requested.connect(self.sort_requested.emit)
-        self.fan_ui.step_requested.connect(self.step_requested.emit)
-        self._sort_mode = ('name', False)
-        self.sort_label = QLabel(); self.sort_label.setAlignment(Qt.AlignCenter)
-        self.sort_label.setProperty('secondary', True); self.sort_label.hide()
-        fan_policy = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding); fan_policy.setRetainSizeWhenHidden(True); self.fan_ui.setSizePolicy(fan_policy)
-        self.out_name = QLabel(); self.out_name.setObjectName('fileCountLabel'); self.out_name.setAlignment(Qt.AlignCenter); self.out_name.hide()
-        self.file_list = FileCardList(); self.file_list.setObjectName('fileList')
-        self.file_list.currentRowChanged.connect(self.fan_ui.set_current)
-        top_layout = QVBoxLayout(self.top_glass); top_layout.addWidget(self.fan_ui); top_layout.addWidget(self.out_name, 0, Qt.AlignCenter); top_layout.addWidget(self.sort_label, 0, Qt.AlignCenter)
-        mid_layout = QVBoxLayout(self.mid_glass); mid_layout.addWidget(self.file_list)
-        # The signature has a fixed height; give the remaining space to the queue.
-        self.top_glass.setMinimumHeight(155)
-        self.top_glass.setMaximumHeight(205)
-        layout.addWidget(self.top_glass, 0)
-        layout.addWidget(self.mid_glass, 1)
-        layout.addWidget(self.bottom_glass, 0)
+        self._legacy_sync = sync_selection
 
-    def update_files(self, paths: list[str], current=0, sort_mode=('name', False), shuffle=False):
-        self._sort_mode = sort_mode
-        with QSignalBlocker(self.file_list):
-            self.file_list.set_paths(paths, shuffle=shuffle)
-        self.fan_ui.set_images(paths, current, shuffle)
-        if self.file_list.count() > 0:
-            self.file_list.setCurrentRow(max(0, min(current, self.file_list.count()-1)))
-        if len(paths) > 1:
-            self.out_name.setText(SettingsLogic.tr('files_selected').format(len(paths)))
-            self.out_name.show()
-            self.fan_ui.show()
-            self._update_sort_label()
-            self.sort_label.show()
-        else:
-            self.out_name.hide(); self.fan_ui.hide(); self.sort_label.hide()
+        self.fan_panel = ImageFanPanel(self, translate=translate, language=language,
+                                       theme_provider=theme_provider)
+        self.list_panel = FileListPanel(self, theme_provider=theme_provider,
+                                        orbit_painter=orbit_painter)
+        self.signature = signature_factory(self) if signature_factory is not None else None
 
-    def _update_sort_label(self):
-        mode, descending = self._sort_mode
-        key = 'sort_' + mode
-        label = SettingsLogic.tr(key)
-        if label == key:
-            labels = {'name': ('Nazwa', 'Name'), 'size': ('Rozmiar', 'Size'),
-                      'modified': ('Data modyfikacji', 'Modified'),
-                      'resolution': ('Rozdzielczość', 'Resolution')}
-            label = labels[mode][0 if SettingsLogic.get_language() == 'pl' else 1]
-        self.sort_label.setText(label + (' ↓' if descending else ' ↑'))
+        # Public compatibility attributes for callers of the old composite.
+        self.top_glass = self.fan_panel
+        self.mid_glass = self.list_panel
+        self.bottom_glass = self.signature
+        self.fan_ui = self.fan_panel.fan_ui
+        self.file_list = self.list_panel.file_list
+        self.out_name = self.fan_panel.out_name
+        self.sort_label = self.fan_panel.sort_label
+        self.fan_panel.sort_requested.connect(self.sort_requested.emit)
+        self.fan_panel.step_requested.connect(self.step_requested.emit)
+        if sync_selection:
+            self.file_list.currentRowChanged.connect(self.fan_panel.set_current)
+
+        # Effects on QWidget ancestors cannot reliably capture a Quick target.
+        if not self.fan_ui.uses_quick:
+            shadow = QGraphicsDropShadowEffect(self)
+            shadow.setBlurRadius(30)
+            shadow.setOffset(0, 6)
+            shadow.setColor(QColor(0, 0, 0, 60))
+            self.setGraphicsEffect(shadow)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(10)
+        layout.addWidget(self.fan_panel, 0)
+        layout.addWidget(self.list_panel, 1)
+        if self.signature is not None:
+            layout.addWidget(self.signature, 0)
+
+    def update_files(self, paths, current=0, sort_mode=("name", False), shuffle=False):
+        self.fan_panel.set_files(paths, current, sort_mode, shuffle)
+        self.list_panel.set_files(paths, current, shuffle, notify=self._legacy_sync)
 
     def clear_files(self, completed=False):
-        self.file_list.clear(); self.fan_ui.set_images([]); self.fan_ui.hide(); self.sort_label.hide()
-        if completed:
-            self.out_name.setText(SettingsLogic.tr('completed')); self.out_name.show()
-        else:
-            self.out_name.clear(); self.out_name.hide()
+        self.list_panel.clear_files()
+        self.fan_panel.clear_files(completed)
 
     def retranslate_ui(self):
-        if self.out_name.isVisible() and self.file_list.count() > 1:
-            self.out_name.setText(SettingsLogic.tr('files_selected').format(self.file_list.count()))
-            self._update_sort_label()
+        self.fan_panel.retranslate_ui()
