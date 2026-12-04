@@ -26,6 +26,7 @@ class UpCore(QObject):
         super().__init__(parent)
         self.session = UpSessionLogic()
         self._thread = None
+        self._engine_maintenance = False
         self._errors = []
         self._results = {}
         self.progress = (0, 0)
@@ -100,7 +101,7 @@ class UpCore(QObject):
     @Slot(int, str)
     def start(self, scale, output_dir):
         state = self.state()
-        if self.busy or self.paused or not state.is_ready_to_run or not output_dir or scale not in TARGET_SCALES:
+        if self.busy or self.paused or self._engine_maintenance or not state.is_ready_to_run or not output_dir or scale not in TARGET_SCALES:
             return False
         self._errors = []
         self._results.clear()
@@ -191,7 +192,17 @@ class UpCore(QObject):
 
     def can_close(self):
         """Do not destroy a running worker; host can defer close until finished."""
-        return not self.busy
+        return not self.busy and not self._engine_maintenance
+
+    def begin_engine_maintenance(self):
+        if self.busy or self.paused or self._engine_maintenance:
+            return False
+        self._engine_maintenance = True
+        return True
+
+    def end_engine_maintenance(self):
+        self._engine_maintenance = False
+        self.model_changed.emit(self.state())
 
     get_supported_scales = staticmethod(ImageUpscaleLogic.get_supported_scales)
     get_scale_plan = staticmethod(ImageUpscaleLogic.get_scale_plan)
@@ -199,13 +210,13 @@ class UpCore(QObject):
     get_active_model_name = staticmethod(ImageUpscaleLogic.get_active_model_name)
     @Slot(str)
     def set_active_model(self, name):
-        if self.busy or self.paused or not name:
+        if self.busy or self.paused or self._engine_maintenance or not name:
             return
         ImageUpscaleLogic.set_active_model(name)
         self.model_changed.emit(self.state())
 
     def install_model(self, zip_path):
-        if self.busy or self.paused:
+        if self.busy or self.paused or self._engine_maintenance:
             raise RuntimeError('Cannot install a model during an active or paused job')
         name = ImageUpscaleLogic.install_model(zip_path)
         self.model_changed.emit(self.state())
