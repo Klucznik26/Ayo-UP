@@ -58,11 +58,10 @@ cards. The global button-orbit installer remains in the standalone launcher;
 the workspace never installs it. Signature factory accepts a parent widget.
 
 theme_provider() returns a palette dictionary. Fan/list/drop accept omitted
-colors with QWidget palette fallbacks. For AyoDialog's custom title bar and
-navigation buttons supply the full theme schema used by
-core.up_theme_selector_logic (including name, bg_main, border, title,
-icon_color, text_muted, selection_text, selection_bg, field_alt_bg, accent,
-danger, danger_hover), or inject the host's own file/directory picker instead.
+colors with QWidget palette fallbacks. AyoDialog also fills omitted color tokens from the current Qt palette. The
+host may override name, bg_main, border, title, icon_color, text_muted,
+selection_text, selection_bg, field_alt_bg, accent, danger and danger_hover,
+or inject its own file/directory picker instead.
 AyoUP still has its original default palette and QSS in standalone mode.
 For full custom appearance the host supplies its own QSS; some intrinsic
 drawing details, geometry and format colors remain in the widgets.
