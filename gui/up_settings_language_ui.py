@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.up_settings_language_preview_logic import DEFAULT_ROOT_STYLE
@@ -94,15 +94,28 @@ SAFE_NATIVE_LABELS = {
 }
 
 
+def _flag_font_family():
+    # Do not inherit the application's text font for regional-indicator emoji.
+    families = {name.casefold(): name for name in QFontDatabase.families()}
+    for name in ("Noto Color Emoji", "Apple Color Emoji", "Twemoji Mozilla",
+                 "EmojiOne Color", "Noto Emoji"):
+        if name.casefold() in families:
+            return families[name.casefold()]
+    return None
+
+
 class SettingsLanguageOptionUI(QPushButton):
     hovered = Signal(str, str, str)
     left = Signal()
 
-    def __init__(self, flag, native_name, code, parent=None):
+    def __init__(self, flag, native_name, code, parent=None, emoji_family=None):
         super().__init__("", parent)
         self.flag = flag
         self.native_name = native_name
         self.code = code
+        self._emoji_family = emoji_family
+        self.setAccessibleName(native_name)
+        self.setToolTip(native_name)
         self._hovered = False
         self._tile_size = 56
         self._normal_font_px = 46
@@ -149,11 +162,19 @@ class SettingsLanguageOptionUI(QPushButton):
             painter.setPen(QPen(border_color, 1))
             painter.drawRoundedRect(tile_rect, 12, 12)
 
-            font = self.font()
-            font.setPixelSize(self._hover_font_px if self._hovered else self._normal_font_px)
+            if self._emoji_family:
+                font = QFont(self._emoji_family)
+                font.setPixelSize(self._hover_font_px if self._hovered else self._normal_font_px)
+                symbol = self.flag
+            else:
+                # A usable language label even on systems without a flag font.
+                font = QFont(self.font())
+                font.setPixelSize(21 if self._hovered else 18)
+                font.setBold(True)
+                symbol = self.code.upper()
             painter.setFont(font)
-            painter.setPen(self.palette().color(self.foregroundRole()))
-            painter.drawText(self.rect(), Qt.AlignCenter, self.flag)
+            painter.setPen(QColor("#F2F4F3"))
+            painter.drawText(self.rect(), Qt.AlignCenter, symbol)
         finally:
             painter.end()
 
@@ -204,11 +225,17 @@ class SettingsLanguageUI(QDialog):
         grid_layout = QGridLayout(grid_widget)
         grid_layout.setSpacing(8)
 
+        emoji_family = _flag_font_family()
+        if emoji_family:
+            if hasattr(QFontDatabase, 'setApplicationEmojiFontFamilies'):
+                QFontDatabase.setApplicationEmojiFontFamilies([emoji_family])
+        else:
+            print('[AyoUP] No supported flag emoji font; using language codes.')
         columns = 7
         for i, (code, native_name, flag) in enumerate(LANGUAGES):
             row = i // columns
             col = i % columns
-            btn = SettingsLanguageOptionUI(flag, native_name, code)
+            btn = SettingsLanguageOptionUI(flag, native_name, code, emoji_family=emoji_family)
             btn.clicked.connect(lambda _checked=False, c=code: (self.language_selected.emit(c), self.accept()))
             btn.hovered.connect(self.on_hover)
             btn.left.connect(self.on_leave)
