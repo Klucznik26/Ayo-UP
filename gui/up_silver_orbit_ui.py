@@ -14,6 +14,43 @@ def _can_animate(button):
     return button.isEnabled() or bool(button.property('orbitWhenDisabled'))
 
 
+def paint_silver_orbit(painter, path, elapsed_ms):
+    """Paint the shared AMBO-inspired orbit on any QPainter path."""
+    length = path.length()
+    if length <= 0:
+        return
+    phase = (elapsed_ms % 1800) / 1800.0
+    painter.save()
+    try:
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        def point(distance):
+            return path.pointAtPercent(path.percentAtLength(distance % length))
+        for offset in (0.0, length/2.0):
+            head = phase*length + offset
+            # AMBO's 30 particles, spaced by 1.35 logical pixels.
+            # On tiny controls shorten the tail to avoid overlapping heads.
+            spacing = min(1.35, length/75.0)
+            for i in range(30):
+                strength = (i+1)/30.0
+                alpha = round(220*strength*(0.25+0.75*strength))
+                painter.setBrush(QColor(177, 200, 219, alpha))
+                radius = (1.5 + i*0.09)/2
+                painter.drawEllipse(point(head-(30-i)*spacing), radius, radius)
+            pos = point(head)
+            glow = QRadialGradient(pos, 6.0)
+            glow.setColorAt(0, QColor(244, 250, 255, 170))
+            glow.setColorAt(0.35, QColor(202, 221, 237, 100))
+            glow.setColorAt(0.72, QColor(172, 199, 222, 42))
+            glow.setColorAt(1, QColor(172, 199, 222, 0))
+            painter.setBrush(glow)
+            painter.drawEllipse(pos, 6.0, 6.0)
+            painter.setBrush(QColor("#F3F8FC"))
+            painter.drawEllipse(pos, 2.25, 2.25)
+    finally:
+        painter.restore()
+
+
 class SilverOrbitOverlay(QWidget):
     def __init__(self, button, clock):
         super().__init__(button)
@@ -61,34 +98,11 @@ class SilverOrbitOverlay(QWidget):
         length = path.length()
         if length <= 0:
             return
-        phase = (self._clock.elapsed() % 1800) / 1800.0
         painter = QPainter(self)
         try:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             painter.setPen(Qt.PenStyle.NoPen)
-            def point(distance):
-                return path.pointAtPercent(path.percentAtLength(distance % length))
-            for offset in (0.0, length/2.0):
-                head = phase*length + offset
-                # AMBO's 30 particles, spaced by 1.35 logical pixels.
-                # On tiny controls shorten the tail to avoid overlapping heads.
-                spacing = min(1.35, length/75.0)
-                for i in range(30):
-                    strength = (i+1)/30.0
-                    alpha = round(220*strength*(0.25+0.75*strength))
-                    painter.setBrush(QColor(177, 200, 219, alpha))
-                    radius = (1.5 + i*0.09)/2
-                    painter.drawEllipse(point(head-(30-i)*spacing), radius, radius)
-                pos = point(head)
-                glow = QRadialGradient(pos, 6.0)
-                glow.setColorAt(0, QColor(244, 250, 255, 170))
-                glow.setColorAt(0.35, QColor(202, 221, 237, 100))
-                glow.setColorAt(0.72, QColor(172, 199, 222, 42))
-                glow.setColorAt(1, QColor(172, 199, 222, 0))
-                painter.setBrush(glow)
-                painter.drawEllipse(pos, 6.0, 6.0)
-                painter.setBrush(QColor("#F3F8FC"))
-                painter.drawEllipse(pos, 2.25, 2.25)
+            paint_silver_orbit(painter, path, self._clock.elapsed())
         finally:
             painter.end()
 
