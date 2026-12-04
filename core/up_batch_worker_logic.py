@@ -16,11 +16,11 @@ class BatchWorkerLogic(QObject):
 
     @Slot()
     def run(self) -> None:
-        errors = BatchLogic.run(
-            self._paths,
-            self._output_dir,
-            self._scale,
-            self.started.emit,
-            self.item_finished.emit,
-        )
+        try:
+            errors = BatchLogic.run(
+                self._paths, self._output_dir, self._scale,
+                self.started.emit, self.item_finished.emit,
+            )
+        except Exception as exc:
+            errors = [str(exc)]
         self.finished.emit(errors)
