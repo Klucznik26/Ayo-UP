@@ -8,7 +8,6 @@ from gui.up_file_dialog_ui import select_directory, select_files
 from gui.up_file_drop_ui import FileDropUI
 from gui.up_image_upscale_ui import ImageUpscaleUI
 from gui.up_preview_ui import PreviewUI
-from gui.up_settings_ui import SettingsUI
 from gui.up_signature_ui import SignatureUI
 
 
@@ -20,7 +19,10 @@ class UpWorkspaceUI(QWidget):
         super().__init__(parent)
         self.setObjectName("main_widget")
         self.core = core
-        self.settings_ui = SettingsUI(self) if with_settings else None
+        self.settings_ui = None
+        if with_settings:
+            from gui.up_settings_ui import SettingsUI
+            self.settings_ui = SettingsUI(self)
         if file_picker is None and (theme_provider is not None or translate is not None):
             file_picker = partial(select_files, theme_provider=theme_provider, translate=translate)
         if directory_picker is None and (theme_provider is not None or translate is not None):
