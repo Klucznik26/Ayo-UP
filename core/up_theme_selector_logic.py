@@ -330,6 +330,7 @@ class ThemeSelectorLogic:
     @staticmethod
     def get_stylesheet(theme_name: str | None = None) -> str:
         t = ThemeSelectorLogic.get_theme(theme_name)
+        header_text = t['button_text'] if t['name'] == 'emerald' else t['text']
         return f"""
         QWidget {{ color: {t['text']}; font-size: 11px; }}
         QWidget#main_widget, QMainWindow {{ background-color: {t['bg_main']}; }}
@@ -379,7 +380,9 @@ class ThemeSelectorLogic:
         QComboBox#openSourceSelector QAbstractItemView::item {{
             min-height: 34px; padding: 5px 8px;
         }}
-        QComboBox#openSourceSelector QAbstractItemView::item:selected {{
+        QComboBox#openSourceSelector QAbstractItemView::item:hover,
+        QComboBox#openSourceSelector QAbstractItemView::item:selected,
+        QComboBox#openSourceSelector QAbstractItemView::item:selected:hover {{
             background-color: {t['selection_bg']}; color: {t['selection_text']};
         }}
         QMenu {{
@@ -389,7 +392,7 @@ class ThemeSelectorLogic:
         QMenu::item {{ padding: 7px 14px; }}
         QMenu::item:selected {{ background-color: {t['selection_bg']}; color: {t['selection_text']}; }}
 
-        QComboBox QAbstractItemView, QListWidget, QListView, QTreeView, QTableWidget {{
+        QComboBox QAbstractItemView, QListWidget, QListView, QTreeView, QTableView, QTableWidget {{
             background-color: {t['field_alt_bg']};
             color: {t['text']};
             border: 1px solid {t['border']};
@@ -398,9 +401,12 @@ class ThemeSelectorLogic:
             selection-color: {t['selection_text']};
             border-radius: 6px;
         }}
-        QListWidget::item:hover, QListView::item:hover, QTreeView::item:hover, QTableWidget::item:hover {{ background-color: {t['button_hover']}; color: {t['title']}; }}
-        QListWidget::item:selected, QListView::item:selected, QTreeView::item:selected, QTableWidget::item:selected {{ background-color: {t['selection_bg']}; color: {t['selection_text']}; }}
-        QHeaderView::section {{ background-color: {t['button_bg']}; color: {t['text']}; border: none; border-right: 1px solid {t['border']}; border-bottom: 1px solid {t['border']}; padding: 4px; }}
+        QListWidget::item:hover, QListView::item:hover, QTreeView::item:hover, QTableView::item:hover, QTableWidget::item:hover {{ background-color: {t['button_hover']}; color: {t['button_hover_text']}; }}
+        QListWidget::item:selected, QListView::item:selected, QTreeView::item:selected, QTableView::item:selected, QTableWidget::item:selected,
+        QListWidget::item:selected:hover, QListView::item:selected:hover, QTreeView::item:selected:hover, QTableView::item:selected:hover, QTableWidget::item:selected:hover {{
+            background-color: {t['selection_bg']}; color: {t['selection_text']};
+        }}
+        QHeaderView::section {{ background-color: {t['button_bg']}; color: {header_text}; border: none; border-right: 1px solid {t['border']}; border-bottom: 1px solid {t['border']}; padding: 4px; }}
         QScrollBar:vertical {{ background: {t['field_alt_bg']}; width: 12px; margin: 2px; border: 1px solid {t['border']}; border-radius: 6px; }}
         QScrollBar::handle:vertical {{ background: {t['scrollbar_handle']}; min-height: 24px; border-radius: 6px; }}
         QScrollBar::handle:vertical:hover {{ background: {t['scrollbar_handle_hover']}; }}
