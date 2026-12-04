@@ -232,6 +232,53 @@ class ModularWorkspaceTest(unittest.TestCase):
             self.assertFalse(core.resume())
             self.assertEqual(core.progress, (0, 0))
 
+    def test_public_api_and_independent_panel_assembly(self):
+        import ayoup_api as api
+
+        self.assertEqual(api.API_VERSION, 1)
+        self.assertIs(api.UpCore, UpCore)
+        core = api.UpCore()
+        host = api.UpWorkspace(core=core, with_settings=False,
+                               theme_provider=lambda: {}, orbit_painter=False,
+                               signature_factory=None)
+        self.addCleanup(host.deleteLater)
+        host.show()
+        self.app.processEvents()
+        with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True):
+            self.assertTrue(core.load(self.paths))
+            core.select(1)
+            active = core.state().current_input_path
+            # A second host is assembled after loading; it must restore the
+            # session snapshot, not reset the queue or selection.
+            restored = api.UpWorkspace(core=core, with_settings=False,
+                                       theme_provider=lambda: {}, orbit_painter=False,
+                                       signature_factory=None)
+            self.addCleanup(restored.deleteLater)
+            restored.show()
+            self.app.processEvents()
+            self.assertEqual(restored.preview_ui.file_list.count(), 2)
+            self.assertEqual(restored.preview_ui.file_list.currentRow(), 1)
+            self.assertEqual(restored.file_drop_ui._preview_path, active)
+            self.assertIsNone(restored.settings_ui)
+            self.assertIsNone(restored.preview_ui.signature)
+            restored.close()
+            host.close()
+
+    def test_scale_slider_discrete_targets(self):
+        from PySide6.QtWidgets import QWidget, QVBoxLayout
+        from gui.up_image_upscale_scale_ui import ImageUpscaleScaleUI
+
+        host = QWidget()
+        self.addCleanup(host.deleteLater)
+        scale = ImageUpscaleScaleUI(QVBoxLayout(host))
+        for index, expected in enumerate((2, 3, 4, 8)):
+            scale.slider.setValue(index)
+            self.assertEqual(scale.get(), expected)
+        scale.set_scales((2, 4))
+        self.assertIn(scale.get(), (2, 4))
+        scale.slider.setValue(1)
+        self.assertEqual(scale.get(), 4)
+
     def test_workspace_resize_grows_image_not_file_column(self):
         core = UpCore()
         with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
