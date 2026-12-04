@@ -59,7 +59,7 @@ LIGHT_THEME = {
     'text_muted': '#706357',
     'button_bg': '#B17D45',
     'button_hover': '#C49157',
-    'button_pressed': '#A5703D',
+    'button_pressed': '#B07B48',
     'button_disabled_bg': '#FFFFFF',
     'button_disabled_text': '#706357',
     'button_text': '#21190F',
@@ -77,7 +77,7 @@ LIGHT_THEME = {
     'selection_text': '#241A10',
     'accent': '#AE7841',
     'accent_hover': '#C58E51',
-    'accent_pressed': '#A5703D',
+    'accent_pressed': '#B07B48',
     'scrollbar_handle': '#C7BBA8',
     'scrollbar_handle_hover': '#AE7841',
     'run_btn_bg': '#B17D45',
@@ -86,7 +86,7 @@ LIGHT_THEME = {
     'run_btn_hover_bg': '#C49157',
     'run_btn_hover_color': '#21190F',
     'run_btn_hover_border': '1px solid #AE7841',
-    'run_btn_pressed_bg': '#A5703D',
+    'run_btn_pressed_bg': '#B07B48',
 }
 
 CREATIVE_THEME = {
