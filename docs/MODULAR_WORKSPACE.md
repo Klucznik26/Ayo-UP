@@ -1,13 +1,14 @@
 # AyoUP modular workspace — host integration, stage 1
 
-Status: implementation in experiment/qtquick. This is a local Python/Qt API,
-not yet the cross-process AyoHUB protocol.
+Status: implementation in experiment/qtquick. Public entry point: ayoup_api
+(API_VERSION = 1). This is a local Python/Qt API, not yet the cross-process
+AyoHUB protocol. Importing the facade alone creates no Qt application or window.
 
 ## Boundaries
 
 | Module | Import | Public surface |
 | --- | --- | --- |
-| UpCore | core.up_core.UpCore | load, select, step, cycle_sort, start, request_stop, resume, state, results, preview_paths, sort_mode, progress, busy, stopping, paused, can_close, model operations |
+| UpCore | core.up_core.UpCore | load, select, step, cycle_sort, start, request_stop, resume, state, results, preview_paths, sort_mode, progress, busy, stopping, paused, can_close, get_supported_scales, get_scale_plan, model operations |
 | UpControl | gui.up_image_upscale_ui.ImageUpscaleUI | files_requested, run_requested, stop_requested, resume_requested; set_ready_state, set_run_state, set_progress, reset_progress, show_status, clear_status |
 | ImageDrop | gui.up_file_drop_ui.FileDropUI | files_dropped; show_preview, show_comparison, transition_preview, reset_preview |
 | ImageFan | gui.up_panels_ui.ImageFanPanel | set_files, set_current, clear_files; sort_requested, step_requested |
@@ -29,11 +30,10 @@ then use the explicit core and workspace. Do not call AyoUp.main() inside a
 host. Keep a strong reference to the core for the lifetime of an active job.
 
 ```python
-from core.up_core import UpCore
-from gui.up_workspace_ui import UpWorkspaceUI
+from ayoup_api import UpCore, UpWorkspace
 
 core = UpCore()
-workspace = UpWorkspaceUI(
+workspace = UpWorkspace(
     core=core,
     with_settings=False,      # no AyoUP carbon/sidebar/settings
     theme_provider=lambda: {},  # fall back to host palette for custom painting
@@ -98,8 +98,9 @@ in AyoUP. No separate AyoUI library or fork of the business logic is created.
 ## Regression checks
 
 ```bash
-python3 -m compileall -q core gui tests
+python3 -m compileall -q ayoup_api.py core gui tests
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python3 -m unittest discover -s tests -p test_modular_workspace.py -v
+QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -p test_scale_planner.py -v
 python3 AyoUp.py
 ```
 
@@ -112,5 +113,17 @@ themes, file/folder/drop input, fan sorting and wheel, file row selection,
 real batch progress and results, comparison, and normal close. Run a small
 real batch before testing larger queues.
 
-Stage 2: validate standalone behavior; settle the portable namespace and the
-HUB adapter/IPC contract before migrating other applications.
+The facade exports the eight local functional modules plus file-dialog
+functions; tests cover host assembly and reattaching another view to an
+existing core. The generic internal core/gui imports are intentionally not
+exposed as the future IPC contract. Validate all regression tests and the
+real standalone engine before declaring this stage complete. AyoHUB process
+adapter and IPC remain a separate future task.
+
+## Scaling contract
+
+Supported target scales: 2, 3, 4, 8. get_scale_plan(target) returns an immutable
+ScalePlan describing the actual neural passes and any final downsample;
+get_supported_scales() lists available targets. Native scales are determined
+from recognized .param/.bin weight pairs in the selected model directory.
+See SCALE_PLANNER.md for engine-specific rules and limits.
