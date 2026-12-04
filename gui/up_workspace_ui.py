@@ -15,7 +15,7 @@ class UpWorkspaceUI(QWidget):
     def __init__(self, parent=None, *, core=None, with_settings=True,
                  theme_provider=None, translate=None, language=None, settings=None,
                  orbit_painter=None, signature_factory=SignatureUI,
-                 file_picker=None, directory_picker=None):
+                 file_picker=None, directory_picker=None, preview_width=270):
         super().__init__(parent)
         self.setObjectName("main_widget")
         self.core = core
@@ -37,14 +37,16 @@ class UpWorkspaceUI(QWidget):
             orbit_painter=orbit_painter, signature_factory=signature_factory,
             sync_selection=core is None,
         )
+        # Reserve a compact queue column; the image gets the remaining area.
+        self.preview_ui.setFixedWidth(max(260, int(preview_width)))
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(10)
         if self.settings_ui is not None:
             layout.addWidget(self.settings_ui)
         layout.addWidget(self.image_upscale_ui)
-        layout.addWidget(self.file_drop_ui)
-        layout.addWidget(self.preview_ui)
+        layout.addWidget(self.file_drop_ui, 1)
+        layout.addWidget(self.preview_ui, 0)
 
         self.controller = None
         if core is not None:
