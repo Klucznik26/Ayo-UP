@@ -116,9 +116,11 @@ class ImageUpscaleUI(QFrame):
 
     def retranslate_ui(self):
         tr = SettingsLogic.tr
-        self.btn_open.setPlaceholderText(tr('open_image'))
-        self.btn_open.setItemText(0, tr('open_files'))
-        self.btn_open.setItemText(1, tr('open_folder'))
+        self.btn_open.setPlaceholderText(tr('qt_open'))
+        file_label = tr('source_file')
+        folder_label = tr('source_folder')
+        self.btn_open.setItemText(0, file_label if file_label != 'source_file' else tr('open_files'))
+        self.btn_open.setItemText(1, folder_label if folder_label != 'source_folder' else tr('open_folder'))
         self.btn_open.setCurrentIndex(-1)
         self.btn_output.setText(tr('select_output').replace(' ', '\n', 1))
         self.btn_run.setText(tr('run'))
