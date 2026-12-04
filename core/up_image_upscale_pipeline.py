@@ -4,7 +4,8 @@ import tempfile
 from pathlib import Path
 
 from core.up_image_upscale_models import get_active_model_config
-from core.up_scale_planner import detect_profile, plan_scale, available_scales
+from core.up_scale_planner import detect_profile, plan_scale, available_scales, noise_profiles
+from core.up_quality_logic import QualityOptions, apply_quality, load_quality
 
 
 def is_engine_available() -> bool:
@@ -15,17 +16,32 @@ def is_engine_available() -> bool:
         return False
 
 
-def get_supported_scales():
+def get_noise_levels():
     try:
         _, engine, directory = get_active_model_config()
-        return available_scales(detect_profile(engine, directory))
+        return ('auto', *noise_profiles(engine, directory))
+    except (RuntimeError, OSError):
+        return ('auto',)
+
+
+def _configured_profile(name, engine, directory):
+    noise = load_quality(name).noise
+    if noise not in noise_profiles(engine, directory):
+        noise = 'auto'
+    return detect_profile(engine, directory, noise)
+
+
+def get_supported_scales():
+    try:
+        name, engine, directory = get_active_model_config()
+        return available_scales(_configured_profile(name, engine, directory))
     except (RuntimeError, OSError):
         return ()
 
 
 def get_scale_plan(scale):
-    _, engine, directory = get_active_model_config()
-    return plan_scale(detect_profile(engine, directory).native_scales, scale)
+    name, engine, directory = get_active_model_config()
+    return plan_scale(_configured_profile(name, engine, directory).native_scales, scale)
 
 
 def run_single_pass(engine_bin: Path, model_dir: Path, input_image: Path,
@@ -63,9 +79,10 @@ def _resize(source, destination, width, height):
         raise RuntimeError(f'Cannot save resized image: {destination}')
 
 
-def run_upscale_pipeline(input_image: str | Path, output_image: str | Path, scale: int) -> None:
+def run_upscale_pipeline(input_image: str | Path, output_image: str | Path, scale: int, *, quality=None) -> None:
     _, engine_bin, model_dir = get_active_model_config()
-    profile = detect_profile(engine_bin, model_dir)
+    quality = quality if quality is not None else QualityOptions()
+    profile = detect_profile(engine_bin, model_dir, quality.noise)
     plan = plan_scale(profile.native_scales, scale)
     input_path = Path(input_image).resolve()
     output_path = Path(output_image).resolve()
@@ -78,11 +95,12 @@ def run_upscale_pipeline(input_image: str | Path, output_image: str | Path, scal
     with tempfile.TemporaryDirectory(prefix='.ayoup-', dir=output_path.parent) as temp_dir:
         temp = Path(temp_dir)
         final = temp / ('result' + output_path.suffix)
+        neural_final = temp / 'neural.png' if quality.needs_postprocessing else final
         source = input_path
         expected = 1
         for index, factor in enumerate(plan.passes):
             last = index == len(plan.passes) - 1
-            dest = final if last and not plan.needs_resize else temp / f'pass-{index}.png'
+            dest = neural_final if last and not plan.needs_resize else temp / f'pass-{index}.png'
             run_single_pass(engine_bin, model_dir, source, dest, factor, profile.args)
             expected *= factor
             actual = _size(dest)
@@ -90,7 +108,9 @@ def run_upscale_pipeline(input_image: str | Path, output_image: str | Path, scal
                 raise RuntimeError(f'Unexpected image dimensions after x{factor}: {actual.width()}x{actual.height()}')
             source = dest
         if plan.needs_resize:
-            _resize(source, final, original.width()*scale, original.height()*scale)
+            _resize(source, neural_final, original.width()*scale, original.height()*scale)
+        if quality.needs_postprocessing:
+            apply_quality(input_path, neural_final, final, quality)
         actual = _size(final)
         if actual.width() != original.width()*scale or actual.height() != original.height()*scale:
             raise RuntimeError('Output dimensions do not match requested scale')

@@ -34,24 +34,41 @@ def _pair(directory, stem):
     return all((directory / (stem + ext)).is_file() for ext in (".param", ".bin"))
 
 
-def detect_profile(engine_bin: Path, model_dir: Path) -> ModelProfile:
-    """Recognize known upstream weight layouts, not an arbitrary CLI flag."""
-    engine = engine_bin.name
-    if engine == "waifu2x-ncnn-vulkan":
-        # Preserve default noise level when its weights are present.
-        for noise in (0, -1):
-            stem = "scale2.0x_model" if noise == -1 else "noise0_scale2.0x_model"
+def noise_profiles(engine_bin: Path, model_dir: Path):
+    """Explicit native denoise modes; never infer support from the CLI alone."""
+    profiles = {}
+    if engine_bin.name == "waifu2x-ncnn-vulkan":
+        for label, noise in (("off", -1), ("low", 1), ("medium", 2), ("high", 3)):
+            stem = "scale2.0x_model" if noise == -1 else f"noise{noise}_scale2.0x_model"
             if _pair(model_dir, stem):
-                return ModelProfile((2,), ("-n", str(noise)))
-    elif engine == "realcugan-ncnn-vulkan":
-        candidates = []
-        for noise, suffix in ((-1, "conservative"), (0, "no-denoise"),
-                              (1, "denoise1x"), (2, "denoise2x"), (3, "denoise3x")):
+                profiles[label] = ModelProfile((2,), ("-n", str(noise)))
+    elif engine_bin.name == "realcugan-ncnn-vulkan":
+        for label, noise, suffix in (("off", 0, "no-denoise"), ("low", 1, "denoise1x"),
+                                     ("medium", 2, "denoise2x"), ("high", 3, "denoise3x")):
             scales = tuple(s for s in (2, 3, 4) if _pair(model_dir, f"up{s}x-{suffix}"))
             if scales:
-                candidates.append(ModelProfile(scales, ("-n", str(noise))))
+                profiles[label] = ModelProfile(scales, ("-n", str(noise)))
+    return profiles
+
+
+def detect_profile(engine_bin: Path, model_dir: Path, noise="auto") -> ModelProfile:
+    """Recognize known upstream weight layouts and optional native denoise."""
+    engine = engine_bin.name
+    modes = noise_profiles(engine_bin, model_dir)
+    if noise != "auto":
+        if noise not in modes:
+            raise ValueError(f"Native denoise mode {noise} unavailable in {model_dir}")
+        return modes[noise]
+    if engine == "waifu2x-ncnn-vulkan":
+        if _pair(model_dir, "noise0_scale2.0x_model"):
+            return ModelProfile((2,), ("-n", "0"))
+        if modes:
+            return next(iter(modes.values()))
+    elif engine == "realcugan-ncnn-vulkan":
+        conservative = tuple(s for s in (2, 3, 4) if _pair(model_dir, f"up{s}x-conservative"))
+        candidates = ([ModelProfile(conservative, ("-n", "-1"))] if conservative else [])
+        candidates.extend(modes.values())
         if candidates:
-            # One noise profile per job. Prefer conservative on ties.
             return max(candidates, key=lambda profile: len(profile.native_scales))
     elif engine == "realesrgan-ncnn-vulkan":
         scales = tuple(s for s in (2, 3, 4)

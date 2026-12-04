@@ -9,6 +9,7 @@ from core.up_batch_worker_logic import BatchThreadLogic
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from core.up_session_logic import UpSessionLogic
 from core.up_scale_planner import TARGET_SCALES
+from core.up_quality_logic import QualityOptions, load_quality, save_quality
 
 
 class UpCore(QObject):
@@ -20,6 +21,7 @@ class UpCore(QObject):
     item_finished = Signal(int, int, str, str, str)
     batch_finished = Signal(list)
     run_state_changed = Signal()  # running / stopping / paused / idle
+    quality_changed = Signal()
     model_changed = Signal(object)   # updated readiness / UpSessionState
 
     def __init__(self, parent=None):
@@ -34,6 +36,7 @@ class UpCore(QObject):
         self._job_scale = 2
         self._job_output_dir = ''
         self._job_model = None
+        self._job_quality = QualityOptions()
         self._paused = False
         self._stopping = False
 
@@ -110,6 +113,7 @@ class UpCore(QObject):
         self._job_scale = scale
         self._job_output_dir = output_dir
         self._job_model = self.get_active_model_name()
+        self._job_quality = self.get_quality_options()
         self.progress = (0, len(self._job_paths))
         self.queue_changed.emit(self.state(), False)
         return self._launch_remaining()
@@ -137,7 +141,7 @@ class UpCore(QObject):
             return False
         thread = BatchThreadLogic(
             self._job_paths[offset:], self._job_output_dir, self._job_scale, self,
-            offset=offset, total=total,
+            offset=offset, total=total, quality=self._job_quality,
         )
         self._thread = thread
         self._paused = False
@@ -203,6 +207,25 @@ class UpCore(QObject):
     def end_engine_maintenance(self):
         self._engine_maintenance = False
         self.model_changed.emit(self.state())
+
+    get_noise_levels = staticmethod(ImageUpscaleLogic.get_noise_levels)
+
+    def get_quality_options(self):
+        options = load_quality(self.get_active_model_name())
+        if options.noise != 'auto' and options.noise not in self.get_noise_levels():
+            return QualityOptions('auto', options.detail, options.protect_colors)
+        return options
+
+    def set_quality_options(self, options):
+        if self.busy or self.paused or self._engine_maintenance:
+            return False
+        if not isinstance(options, QualityOptions):
+            raise TypeError('Expected QualityOptions')
+        if options.noise != 'auto' and options.noise not in self.get_noise_levels():
+            raise ValueError('Unsupported native noise level')
+        save_quality(self.get_active_model_name(), options)
+        self.quality_changed.emit()
+        return True
 
     get_supported_scales = staticmethod(ImageUpscaleLogic.get_supported_scales)
     get_scale_plan = staticmethod(ImageUpscaleLogic.get_scale_plan)

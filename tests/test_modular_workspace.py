@@ -54,7 +54,7 @@ class ModularWorkspaceTest(unittest.TestCase):
         errors = []
         loop = QEventLoop()
 
-        def mock_process(path, output_dir, scale):
+        def mock_process(path, output_dir, scale, *, quality=None):
             if Path(path).name == "b.png":
                 raise ValueError("synthetic error")
             output = str(Path(output_dir) / ("result-" + Path(path).name))
@@ -137,7 +137,7 @@ class ModularWorkspaceTest(unittest.TestCase):
         timer.timeout.connect(loop.quit)
         requested = []
 
-        def mock_process(path, output_dir, scale):
+        def mock_process(path, output_dir, scale, *, quality=None):
             processed.append((path, output_dir, scale))
             if len(processed) == 1 and not release.wait(5):
                 raise RuntimeError("Test did not release first image")

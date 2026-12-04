@@ -8,6 +8,7 @@ API_VERSION = 1
 _EXPORTS = {
     "UpEngineManager": ("core.up_engine_manager", "UpEngineManager"),
     "UpEngineManagerUI": ("gui.up_engine_manager_ui", "UpEngineManagerUI"),
+    "QualityOptions": ("core.up_quality_logic", "QualityOptions"),
     "UpCore": ("core.up_core", "UpCore"),
     "UpController": ("gui.up_controller", "UpController"),
     "UpControl": ("gui.up_image_upscale_ui", "ImageUpscaleUI"),
