@@ -164,10 +164,12 @@ def publish_model_directory(staged: Path, model_name: str, *, activate=False) ->
     return model_name
 
 
-def install_model_archive(zip_path: Path) -> str:
+def install_model_archive(zip_path: Path, *, verify=None, activate=True) -> str:
     ensure_model_dirs()
     with tempfile.TemporaryDirectory(prefix='.install-', dir=MODELS_DIR) as temporary:
         staged = Path(temporary) / 'package'
         staged.mkdir()
         extract_model_zip(zip_path, staged)
-        return publish_model_directory(staged, zip_path.stem, activate=True)
+        if verify is not None:
+            verify(staged)
+        return publish_model_directory(staged, zip_path.stem, activate=activate)
