@@ -1,12 +1,11 @@
-import os
-
-from PySide6.QtCore import QSignalBlocker, QTimer, Signal
-from PySide6.QtGui import QColor, QPixmap, Qt
+from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtGui import QColor, Qt
 from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QLabel, QSizePolicy, QVBoxLayout
 
 from core.up_settings_logic import SettingsLogic
 from gui.up_preview_widgets import PreviewFanUI
 from gui.up_file_cards_ui import FileCardList
+from gui.up_signature_ui import SignatureUI
 
 
 class PreviewUI(QFrame):
@@ -24,7 +23,7 @@ class PreviewUI(QFrame):
         layout = QVBoxLayout(self); layout.setContentsMargins(10, 10, 10, 10); layout.setSpacing(10)
         self.top_glass = QFrame(); self.top_glass.setObjectName('glassPanel')
         self.mid_glass = QFrame(); self.mid_glass.setObjectName('glassPanel')
-        self.bottom_glass = QFrame(); self.bottom_glass.setObjectName('glassPanel')
+        self.bottom_glass = SignatureUI(self)
         self.fan_ui = PreviewFanUI(); self.fan_ui.hide()
         if self.fan_ui.uses_quick:
             # QWidget graphics effects cannot reliably capture a Quick render target.
@@ -38,18 +37,14 @@ class PreviewUI(QFrame):
         self.out_name = QLabel(); self.out_name.setObjectName('fileCountLabel'); self.out_name.setAlignment(Qt.AlignCenter); self.out_name.hide()
         self.file_list = FileCardList(); self.file_list.setObjectName('fileList')
         self.file_list.currentRowChanged.connect(self.fan_ui.set_current)
-        self.logo_label = QLabel(); self.logo_label.setAlignment(Qt.AlignCenter)
         top_layout = QVBoxLayout(self.top_glass); top_layout.addWidget(self.fan_ui); top_layout.addWidget(self.out_name, 0, Qt.AlignCenter); top_layout.addWidget(self.sort_label, 0, Qt.AlignCenter)
         mid_layout = QVBoxLayout(self.mid_glass); mid_layout.addWidget(self.file_list)
-        bottom_layout = QVBoxLayout(self.bottom_glass); bottom_layout.addWidget(self.logo_label, 0, Qt.AlignCenter)
-        layout.addWidget(self.top_glass, 1); layout.addWidget(self.mid_glass, 2); layout.addWidget(self.bottom_glass, 1)
-        QTimer.singleShot(0, self._load_logo)
-
-    def _load_logo(self):
-        logo_path = os.path.join(os.path.dirname(__file__), '..', 'assets', 'AyoUP.png')
-        pixmap = QPixmap(logo_path)
-        if not pixmap.isNull():
-            self.logo_label.setPixmap(pixmap.scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        # The signature has a fixed height; give the remaining space to the queue.
+        self.top_glass.setMinimumHeight(155)
+        self.top_glass.setMaximumHeight(205)
+        layout.addWidget(self.top_glass, 0)
+        layout.addWidget(self.mid_glass, 1)
+        layout.addWidget(self.bottom_glass, 0)
 
     def update_files(self, paths: list[str], current=0, sort_mode=('name', False), shuffle=False):
         self._sort_mode = sort_mode
