@@ -3,9 +3,9 @@
 Use from a Qt event loop (QCoreApplication is sufficient for ordinary batches).
 The host owns the service for the entire lifetime of any running job.
 """
-from PySide6.QtCore import QObject, QThread, Signal, Slot
+from PySide6.QtCore import QObject, Qt, Signal, Slot
 
-from core.up_batch_worker_logic import BatchWorkerLogic
+from core.up_batch_worker_logic import BatchThreadLogic
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from core.up_session_logic import UpSessionLogic
 
@@ -24,7 +24,6 @@ class UpCore(QObject):
         super().__init__(parent)
         self.session = UpSessionLogic()
         self._thread = None
-        self._worker = None
         self._errors = []
         self._results = {}
         self.progress = (0, 0)
@@ -85,18 +84,13 @@ class UpCore(QObject):
             return False
         self._errors = []
         self.progress = (0, len(state.input_files))
-        thread = QThread(self)
-        worker = BatchWorkerLogic(state.input_files, output_dir, scale)
-        self._thread, self._worker = thread, worker
-        worker.moveToThread(thread)
-        thread.started.connect(worker.run)
-        worker.started.connect(self._on_item_started)
-        worker.item_finished.connect(self._on_item_finished)
-        worker.finished.connect(self._on_worker_finished)
-        worker.finished.connect(thread.quit)
-        worker.finished.connect(worker.deleteLater)
-        thread.finished.connect(self._on_thread_finished)
-        thread.finished.connect(thread.deleteLater)
+        thread = BatchThreadLogic(state.input_files, output_dir, scale, self)
+        self._thread = thread
+        queued = Qt.ConnectionType.QueuedConnection
+        thread.item_started.connect(self._on_item_started, queued)
+        thread.item_finished.connect(self._on_item_finished, queued)
+        thread.batch_result.connect(self._on_worker_finished, queued)
+        thread.finished.connect(self._on_thread_finished, queued)
         self.busy_changed.emit(True)
         self.batch_started.emit(len(state.input_files))
         thread.start()
@@ -121,8 +115,14 @@ class UpCore(QObject):
 
     @Slot()
     def _on_thread_finished(self):
-        self._worker = None
+        # QThread.finished is emitted just before the native thread fully exits.
+        # Synchronize with that exit before releasing the Python wrapper.
+        thread = self._thread
+        if thread is None:
+            return
+        thread.wait()
         self._thread = None
+        thread.deleteLater()
         errors = self._errors
         self._errors = []
         self.busy_changed.emit(False)
