@@ -19,6 +19,7 @@ class UpSessionLogic:
         self.input_files: list[str] = []
         self.output_files: dict[str, str] = {}
         self.current_index = -1
+        self.sort_index = 0
 
     def load_paths(self, paths: list[str]) -> list[str]:
         valid_files = ImageUpscaleLogic.filter_valid_images(paths)
@@ -26,12 +27,54 @@ class UpSessionLogic:
             self.input_files = valid_files
             self.output_files = {}
             self.current_index = 0
+            self.sort_index = 0
         return valid_files
 
     def clear(self) -> None:
         self.input_files = []
         self.output_files = {}
         self.current_index = -1
+
+    SORT_MODES = (
+        ('name', False), ('size', False), ('size', True),
+        ('name', True), ('modified', False), ('modified', True),
+        ('resolution', False), ('resolution', True),
+    )
+
+    def cycle_sort(self) -> UpSessionState:
+        if len(self.input_files) < 2:
+            return self.state()
+        active = self.get_current_input_path()
+        self.sort_index = (self.sort_index + 1) % len(self.SORT_MODES)
+        mode, descending = self.SORT_MODES[self.sort_index]
+
+        def name_key(path):
+            return (os.path.basename(path).casefold(), path.casefold(), path)
+
+        def metadata(path):
+            try:
+                if mode == 'size':
+                    return os.stat(path).st_size
+                if mode == 'modified':
+                    return os.stat(path).st_mtime_ns
+                if mode == 'resolution':
+                    from PySide6.QtGui import QImageReader
+                    size = QImageReader(path).size()
+                    return size.width() * size.height() if size.isValid() else None
+            except OSError:
+                return None
+
+        paths = sorted(self.input_files, key=name_key)
+        if mode == 'name':
+            paths.sort(key=name_key, reverse=descending)
+        else:
+            values = [(path, metadata(path)) for path in paths]
+            known = [(path, value) for path, value in values if value is not None]
+            known.sort(key=lambda pair: pair[1], reverse=descending)
+            paths = [path for path, _ in known] + [path for path, value in values if value is None]
+        self.input_files = paths
+        self.current_index = paths.index(active) if active in paths else 0
+        return self.state()
 
     def state(self) -> UpSessionState:
         current_input_path = self.get_input_path(self.current_index)
