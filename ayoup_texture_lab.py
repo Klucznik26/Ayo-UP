@@ -34,8 +34,16 @@ def texture(path, material, width=120, height=1320):
     rng = random.Random(391)
     raw = bytearray(width * height * 3)
     # Vertical brushed grain and asymmetric cylindrical lighting.
-    column_grain = [rng.gauss(0, 3.8) + 1.8 * math.sin(x * .42)
-                    + 1.1 * math.sin(x * 1.17) for x in range(width)]
+    # Broad, high-contrast longitudinal scratches survive downscaling
+    # from the 120px texture to the 60px sidebar.
+    coarse_grain = [rng.uniform(-20, 20) for _ in range((width + 3)//4 + 1)]
+    column_grain = []
+    for x in range(width):
+        i, fraction = divmod(x, 4)
+        fraction /= 4
+        broad = coarse_grain[i] * (1-fraction) + coarse_grain[i+1] * fraction
+        fine = 9 * math.sin(x * 2 * math.pi / 6.5)
+        column_grain.append(broad + fine + rng.gauss(0, 3.2))
     metal_profile = []
     for x in range(width):
         u = x / max(1, width - 1)
