@@ -110,32 +110,96 @@ vec3 amber(vec2 uv, vec2 size, vec3 l, vec3 n) {
     c += vec3(1.0,0.88,0.56)*shine*0.52*ubuf.lightPower;
     return c;
 }
+// Rope centers wander independently, but are shared by the body and loose fibers.
+float flaxCenter(float id, float y, float pitch) {
+    return (id+0.5)*pitch
+        +(noise2(vec2(id*1.73+8.0,y/65.0))-0.5)*pitch*0.19
+        +(noise2(vec2(id*2.7+19.0,y/19.0))-0.5)*pitch*0.065;
+}
+float flaxRadius(float id,float y,float pitch) {
+    return pitch*(0.43+0.08*(noise2(vec2(id*3.1,y/32.0))-0.5)
+        +0.035*(noise2(vec2(id*7.0,y/7.0))-0.5));
+}
+// Sparse, curved strands with random lengths and directions. The curves are
+// anchored near each rope edge and can cross the dark gaps.
+float flaxLoose(vec2 p,float id,float pitch,float side) {
+    float block=floor(p.y/16.0);
+    float result=0.0;
+    for(int j=-1;j<=1;++j) {
+        float b=block+float(j);
+        vec2 seed=vec2(id*2.0+side,b);
+        float start=b*16.0+hash(seed+11.0)*13.0;
+        float len=mix(4.0,23.0,hash(seed+19.0));
+        float dir=hash(seed+37.0)>0.5?1.0:-1.0;
+        float t=(p.y-start)*dir/len;
+        if(t>=0.0 && t<=1.0) {
+            float reach=mix(2.0,8.5,hash(seed+43.0));
+            float arc=sin(t*3.141593)*reach+t*mix(-2.0,4.0,hash(seed+67.0));
+            float root=flaxCenter(id,start,pitch)+side*flaxRadius(id,start,pitch)*0.82;
+            float x=root+side*arc+sin(t*5.0+hash(seed)*6.0)*0.8;
+            float d=abs(p.x-x);
+            float strand=(1.0-smoothstep(0.20,0.82,d))*(1.0-smoothstep(0.78,1.0,t));
+            result=max(result,strand*mix(0.45,0.95,hash(seed+8.0)));
+        }
+    }
+    return result;
+}
 vec3 linen(vec2 uv, vec2 size, vec3 l, vec3 n) {
-    vec2 p = uv*size;
-    // Independent thick, three-ply cords with deep longitudinal gaps.
-    float pitch = mix(19.0,29.0,ubuf.chaos);
-    float bend = (noise2(vec2(p.x/70.0,p.y/95.0))-0.5)*2.5*ubuf.chaos;
-    float row = (p.x+bend)/pitch;
-    float cord = floor(row);
-    float x = (fract(row)-0.5)*2.0;
-    float body = 1.0-smoothstep(0.86,0.96,abs(x));
-    float z = sqrt(max(0.0,1.0-pow(clamp(x/0.93,-1.0,1.0),2.0)));
-    float phi = asin(clamp(x/0.93,-1.0,1.0));
-    float twist = p.y*6.283185/(pitch*1.65)-phi*3.0
-                +hash(vec2(cord,12.0))*6.283185;
-    float strand = 0.5+0.5*cos(twist);
-    float groove = smoothstep(0.04,0.28,strand);
-    vec3 fn = normalize(vec3(x/0.93,0.23*sin(twist),max(0.12,z))
-                        +vec3(n.x*0.18,0,0));
-    float diffuse = max(dot(fn,l),0.0);
-    float fibers = noise2(vec2(phi*19.0+p.y*0.48,p.y*0.19));
-    float fine = hash(floor(p));
-    vec3 flax = mix(vec3(0.46,0.36,0.23),vec3(0.83,0.73,0.53),
-                    0.35+0.35*hash(vec2(cord,21.0))+0.2*strand);
-    vec3 c = flax*(0.25+0.83*diffuse*ubuf.lightPower)
-                  *(0.45+0.55*z)*(0.55+0.45*groove);
-    c += vec3((fibers-0.5)*0.075+(fine-0.5)*0.045)*ubuf.grainStrength;
-    return mix(vec3(0.075,0.055,0.035),c,body);
+    vec2 p=uv*size;
+    float pitch=mix(21.0,31.0,ubuf.chaos);
+    float id=floor(p.x/pitch);
+    // Find the closest of three independently wandering ropes.
+    float best=1e5;
+    float cord=id;
+    for(int k=-1;k<=1;++k) {
+        float candidate=id+float(k);
+        float distanceToCenter=abs(p.x-flaxCenter(candidate,p.y,pitch));
+        if(distanceToCenter<best) { best=distanceToCenter; cord=candidate; }
+    }
+    float radius=flaxRadius(cord,p.y,pitch);
+    float x=(p.x-flaxCenter(cord,p.y,pitch))/radius;
+    float rag=(noise2(vec2(cord*9.0+p.x*0.31,p.y*0.72))-0.5)*0.075;
+    float body=1.0-smoothstep(0.91,1.015,abs(x)+rag);
+    float xc=clamp(x,-0.999,0.999);
+    float phi=asin(xc);
+    float z=sqrt(max(0.0,1.0-xc*xc));
+    // Irregular pitch and locally interrupted ply seams, rather than a painted stripe.
+    float phase=p.y*6.283185/(pitch*1.5)-phi*3.0
+       +hash(vec2(cord,12.0))*6.283185
+       +(noise2(vec2(cord*2.3,p.y/29.0))-0.5)*2.1
+       +(noise2(vec2(cord*5.7,p.y/8.0))-0.5)*0.65;
+    float ply=0.5+0.5*cos(phase);
+    float seam=(1.0-smoothstep(0.035,0.22,ply))*
+        mix(0.45,0.92,noise2(vec2(phi*4.0,p.y/12.0)));
+    // Fine, elongated fiber bundles curve with the twist and vary in thickness.
+    float fiberCoord=phi*11.0+p.y*0.45
+       +noise2(vec2(phi*3.0,p.y/9.0))*1.6;
+    float bundles=noise2(vec2(fiberCoord*1.7,p.y/18.0));
+    float fibers=noise2(vec2(fiberCoord*5.3,p.y/7.0));
+    float broken=noise2(vec2(fiberCoord*2.4,p.y/3.5));
+    float fuzz=noise2(p*1.2);
+    float fiberRelief=(bundles-0.5)*0.16+(fibers-0.5)*0.085;
+    vec3 fn=normalize(vec3(xc+fiberRelief,0.12*sin(phase)+fiberRelief,
+                           max(0.13,z)+0.12*ply)+vec3(n.x*0.12,0,0));
+    float diffuse=max(dot(fn,l),0.0);
+    vec3 flax=mix(vec3(0.34,0.27,0.18),vec3(0.76,0.68,0.49),
+        clamp(0.44+0.27*hash(vec2(cord,21.0))+0.17*(bundles-0.5)
+              +0.24*(fibers-0.5),0.0,1.0));
+    vec3 c=flax*(0.32+0.78*diffuse*ubuf.lightPower)
+          *(0.64+0.36*z)*(1.0-0.43*seam);
+    c+=vec3((fibers-0.5)*0.13+(broken-0.5)*0.075+(fuzz-0.5)*0.045)
+       *ubuf.grainStrength;
+    c=mix(vec3(0.075,0.057,0.035),c,body);
+    // Stray fibers from both adjacent ropes are drawn over the body and gaps.
+    float loose=0.0;
+    for(int k=-1;k<=1;++k) {
+        float cid=id+float(k);
+        loose=max(loose,flaxLoose(p,cid,pitch,-1.0));
+        loose=max(loose,flaxLoose(p,cid,pitch,1.0));
+    }
+    float hairs=clamp(loose*(0.60+0.40*ubuf.grainStrength),0.0,0.85);
+    vec3 hairColor=vec3(0.66,0.58,0.40)*(0.65+0.35*ubuf.lightPower);
+    return mix(c,hairColor,hairs);
 }
 vec3 frost(vec2 uv, vec2 size, vec3 l, vec3 n) {
     vec2 p = uv*size;
