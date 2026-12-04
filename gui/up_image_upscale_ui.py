@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QFileDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QFileDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListView, QMessageBox, QPushButton, QSizePolicy, QVBoxLayout
 
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from core.up_settings_logic import SettingsLogic
@@ -25,13 +25,15 @@ class ImageUpscaleUI(QFrame):
         self.setGraphicsEffect(shadow)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 20, 15, 20)
-        self.btn_open = QPushButton(); self.btn_open.setObjectName('runButton'); self.btn_open.setMinimumHeight(60)
-        self.open_menu = QMenu(self)
-        self.act_files = self.open_menu.addAction('Files')
-        self.act_folder = self.open_menu.addAction('Folder')
-        self.act_files.triggered.connect(lambda: self._request_files(False))
-        self.act_folder.triggered.connect(lambda: self._request_files(True))
-        self.btn_open.setMenu(self.open_menu)
+        self.btn_open = QComboBox(self)
+        self.btn_open.setObjectName('openSourceSelector')
+        self.btn_open.setMinimumHeight(60)
+        self.btn_open.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.btn_open.setView(QListView(self.btn_open))
+        self.btn_open.addItem('', False)
+        self.btn_open.addItem('', True)
+        self.btn_open.setCurrentIndex(-1)
+        self.btn_open.activated.connect(self._open_source_selected)
         self.btn_output = QPushButton(); self.btn_output.setObjectName('runButton'); self.btn_output.setMinimumHeight(60); self.btn_output.clicked.connect(self._choose_output)
         self.status_label = QLabel(); self.status_label.setWordWrap(True); self.status_label.setProperty('secondary', True); self.status_label.hide()
         self.label_upscaler = QLabel()
@@ -66,6 +68,15 @@ class ImageUpscaleUI(QFrame):
 
     def clear_status(self):
         self.status_label.clear(); self.status_label.hide()
+
+    def _open_source_selected(self, index):
+        if index < 0:
+            return
+        is_folder = bool(self.btn_open.itemData(index))
+        # This is an action selector, not a persistent setting. Reset before
+        # opening a dialog so the same action can be selected again.
+        self.btn_open.setCurrentIndex(-1)
+        QTimer.singleShot(0, lambda: self._request_files(is_folder))
 
     def _request_files(self, is_folder):
         tr = SettingsLogic.tr
@@ -105,10 +116,12 @@ class ImageUpscaleUI(QFrame):
 
     def retranslate_ui(self):
         tr = SettingsLogic.tr
-        self.btn_open.setText(tr('open_image').replace(' ', '\n', 1))
+        self.btn_open.setPlaceholderText(tr('open_image'))
+        self.btn_open.setItemText(0, tr('open_files'))
+        self.btn_open.setItemText(1, tr('open_folder'))
+        self.btn_open.setCurrentIndex(-1)
         self.btn_output.setText(tr('select_output').replace(' ', '\n', 1))
         self.btn_run.setText(tr('run'))
         self.label_upscaler.setText(tr('select_upscaler'))
-        self.act_files.setText(tr('open_files')); self.act_folder.setText(tr('open_folder'))
         self.btn_add_model.setToolTip(tr('load_upscaler'))
         self.scale_ui.retranslate_ui()
