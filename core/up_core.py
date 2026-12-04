@@ -1,0 +1,126 @@
+"""Embeddable, GUI-independent AyoUP session and asynchronous batch service.
+
+Use from a Qt event loop (QCoreApplication is sufficient for ordinary batches).
+The host owns the service for the entire lifetime of any running job.
+"""
+from PySide6.QtCore import QObject, QThread, Signal, Slot
+
+from core.up_batch_worker_logic import BatchWorkerLogic
+from core.up_image_upscale_logic import ImageUpscaleLogic
+from core.up_session_logic import UpSessionLogic
+
+
+class UpCore(QObject):
+    queue_changed = Signal(object, bool)  # UpSessionState, animate reorder
+    selection_changed = Signal(object)    # UpSessionState
+    busy_changed = Signal(bool)
+    batch_started = Signal(int)
+    item_started = Signal(int, int, str)
+    item_finished = Signal(int, int, str, str, str)
+    batch_finished = Signal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.session = UpSessionLogic()
+        self._thread = None
+        self._worker = None
+        self._errors = []
+
+    @property
+    def busy(self):
+        return self._thread is not None
+
+    @property
+    def sort_mode(self):
+        return self.session.SORT_MODES[self.session.sort_index]
+
+    def state(self):
+        return self.session.state()
+
+    def preview_paths(self):
+        return self.session.get_preview_paths(self.session.current_index)
+
+    @Slot(list)
+    def load(self, paths):
+        if self.busy or not self.session.load_paths(paths):
+            return False
+        state = self.state()
+        self.queue_changed.emit(state, False)
+        self.selection_changed.emit(state)
+        return True
+
+    @Slot()
+    def cycle_sort(self):
+        if self.busy or len(self.session.input_files) < 2:
+            return False
+        state = self.session.cycle_sort()
+        self.queue_changed.emit(state, True)
+        return True
+
+    @Slot(int)
+    def select(self, index):
+        if self.busy or not 0 <= index < len(self.session.input_files):
+            return
+        self.selection_changed.emit(self.session.set_current_index(index))
+
+    @Slot(int)
+    def step(self, delta):
+        if not self.busy and self.session.input_files:
+            self.select(max(0, min(len(self.session.input_files)-1,
+                                   self.session.current_index + delta)))
+
+    @Slot(int, str)
+    def start(self, scale, output_dir):
+        state = self.state()
+        if self.busy or not state.is_ready_to_run or not output_dir or scale not in (2, 4):
+            return False
+        self._errors = []
+        thread = QThread(self)
+        worker = BatchWorkerLogic(state.input_files, output_dir, scale)
+        self._thread, self._worker = thread, worker
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.started.connect(self._on_item_started)
+        worker.item_finished.connect(self._on_item_finished)
+        worker.finished.connect(self._on_worker_finished)
+        worker.finished.connect(thread.quit)
+        worker.finished.connect(worker.deleteLater)
+        thread.finished.connect(self._on_thread_finished)
+        thread.finished.connect(thread.deleteLater)
+        self.busy_changed.emit(True)
+        self.batch_started.emit(len(state.input_files))
+        thread.start()
+        return True
+
+    @Slot(int, int, str)
+    def _on_item_started(self, index, total, path):
+        if path in self.session.input_files:
+            self.session.set_current_index(self.session.input_files.index(path))
+        self.item_started.emit(index, total, path)
+
+    @Slot(int, int, str, str, str)
+    def _on_item_finished(self, index, total, path, output_path, error):
+        self.session.register_output(path, output_path, error)
+        self.item_finished.emit(index, total, path, output_path, error)
+
+    @Slot(list)
+    def _on_worker_finished(self, errors):
+        self._errors = list(errors)
+
+    @Slot()
+    def _on_thread_finished(self):
+        self._worker = None
+        self._thread = None
+        errors = self._errors
+        self._errors = []
+        self.busy_changed.emit(False)
+        self.batch_finished.emit(errors)
+
+    def can_close(self):
+        """Do not destroy a running worker; host can defer close until finished."""
+        return not self.busy
+
+    get_model_names = staticmethod(ImageUpscaleLogic.get_model_names)
+    get_active_model_name = staticmethod(ImageUpscaleLogic.get_active_model_name)
+    set_active_model = staticmethod(ImageUpscaleLogic.set_active_model)
+    install_model = staticmethod(ImageUpscaleLogic.install_model)
