@@ -38,6 +38,8 @@ class OpenSourceSelector(QComboBox):
 class ImageUpscaleUI(QFrame):
     files_requested = Signal(list)
     run_requested = Signal(int, str)
+    stop_requested = Signal()
+    resume_requested = Signal()
 
     def __init__(self, parent=None, *, backend=None, translate=None, settings=None,
                  file_picker=None, directory_picker=None):
@@ -48,6 +50,8 @@ class ImageUpscaleUI(QFrame):
         self._select_files = file_picker or select_files
         self._select_directory = directory_picker or select_directory
         self._busy = False
+        self._stopping = False
+        self._paused = False
         self._ready = False
         self.setObjectName('leftPanel')
         self.setFixedWidth(200)
@@ -93,20 +97,45 @@ class ImageUpscaleUI(QFrame):
         if current in names:
             self.combo_upscaler.setCurrentText(current)
         self.combo_upscaler.blockSignals(False)
-        self.combo_upscaler.setEnabled(bool(names) and not self._busy)
-        if not self._busy:
+        self.combo_upscaler.setEnabled(bool(names) and not (self._busy or self._paused))
+        if not (self._busy or self._paused):
             self.show_status('' if names else self._tr('no_model'))
+
+    def _batch_text(self, key):
+        value = self._tr(key)
+        fallback = {"stop": "Stop", "stopping": "Stopping…", "resume": "Resume"}
+        return fallback.get(key, key) if value == key else value
+
+    def _sync_run_button(self):
+        state = ("stopping" if self._stopping else "running" if self._busy
+                 else "paused" if self._paused else "idle")
+        key = {"stopping": "stopping", "running": "stop",
+               "paused": "resume", "idle": "run"}[state]
+        self.btn_run.setText(self._batch_text(key))
+        self.btn_run.setEnabled(not self._stopping and (self._busy or self._ready))
+        if self.btn_run.property("batchState") != state:
+            self.btn_run.setProperty("batchState", state)
+            self.btn_run.style().unpolish(self.btn_run)
+            self.btn_run.style().polish(self.btn_run)
+            self.btn_run.update()
 
     def set_ready_state(self, enabled: bool):
         self._ready = bool(enabled)
-        self.btn_run.setEnabled(self._ready and not self._busy)
+        self._sync_run_button()
 
     def set_busy(self, busy):
+        self.set_run_state(busy, False, False)
+
+    def set_run_state(self, busy, stopping=False, paused=False):
         self._busy = bool(busy)
-        for control in (self.btn_open, self.btn_output, self.btn_add_model, self.scale_ui.slider):
-            control.setEnabled(not busy)
-        self.combo_upscaler.setEnabled(not busy and self.combo_upscaler.count() > 0)
-        self.btn_run.setEnabled(self._ready and not busy)
+        self._stopping = bool(stopping)
+        self._paused = bool(paused)
+        locked = self._busy or self._paused
+        self.btn_open.setEnabled(not self._busy)
+        for control in (self.btn_output, self.btn_add_model, self.scale_ui.slider):
+            control.setEnabled(not locked)
+        self.combo_upscaler.setEnabled(not locked and self.combo_upscaler.count() > 0)
+        self._sync_run_button()
 
     def set_progress(self, current, total):
         self.btn_run.set_progress(current, total)
@@ -144,13 +173,21 @@ class ImageUpscaleUI(QFrame):
             self.files_requested.emit(paths)
 
     def _choose_output(self):
+        if self._busy or self._paused:
+            return
         path = self._select_directory(self, self._tr('select_output'))
         if path:
             self.output_dir = path
             self._settings.set_output_dir(path)
 
     def _run(self):
+        if self._stopping:
+            return
         if self._busy:
+            self.stop_requested.emit()
+            return
+        if self._paused:
+            self.resume_requested.emit()
             return
         if not self.output_dir:
             self._choose_output()
@@ -158,6 +195,8 @@ class ImageUpscaleUI(QFrame):
             self.run_requested.emit(self.scale_ui.get(), self.output_dir)
 
     def _install_model(self):
+        if self._busy or self._paused:
+            return
         tr = self._tr
         paths = self._select_files(self, tr('select_model_dir'), f"{tr('filter_zip')} (*.zip);;{tr('filter_all_files')} (*)")
         path = paths[0] if paths else ''
@@ -180,7 +219,7 @@ class ImageUpscaleUI(QFrame):
         self.btn_open.setItemText(1, folder_label if folder_label != 'source_folder' else tr('open_folder'))
         self.btn_open.setCurrentIndex(-1)
         self.btn_output.setText(tr('select_output').replace(' ', '\n', 1))
-        self.btn_run.setText(tr('run'))
+        self._sync_run_button()
         self.label_upscaler.setText(tr('select_upscaler'))
         self.btn_add_model.setToolTip(tr('load_upscaler'))
         self.scale_ui.retranslate_ui()
