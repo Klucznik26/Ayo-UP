@@ -1,8 +1,6 @@
-from pathlib import Path
-
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListView, QMessageBox, QPushButton, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListView, QPushButton, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter, QVBoxLayout
 
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from core.up_settings_logic import SettingsLogic
@@ -42,9 +40,10 @@ class ImageUpscaleUI(QFrame):
     resume_requested = Signal()
 
     def __init__(self, parent=None, *, backend=None, translate=None, settings=None,
-                 file_picker=None, directory_picker=None):
+                 file_picker=None, directory_picker=None, theme_provider=None):
         super().__init__(parent)
         self.backend = backend or ImageUpscaleLogic
+        self._theme_provider = theme_provider
         self._settings = settings or SettingsLogic
         self._tr = translate or self._settings.tr
         self._select_files = file_picker or select_files
@@ -208,18 +207,23 @@ class ImageUpscaleUI(QFrame):
     def _install_model(self):
         if self._busy or self._paused:
             return
-        tr = self._tr
-        paths = self._select_files(self, tr('select_model_dir'), f"{tr('filter_zip')} (*.zip);;{tr('filter_all_files')} (*)")
-        path = paths[0] if paths else ''
-        if not path:
+        from gui.up_engine_manager_ui import UpEngineManagerUI
+        begin = getattr(self.backend, 'begin_engine_maintenance', None)
+        end = getattr(self.backend, 'end_engine_maintenance', None)
+        if begin is not None and not begin():
             return
+        dialog = None
         try:
-            model_name = self.backend.install_model(Path(path))
-        except Exception as exc:
-            QMessageBox.critical(self, tr('error'), f"{tr('model_error')}:\n{exc}")
-            return
-        self.refresh_models(); self.combo_upscaler.setCurrentText(model_name)
-        QMessageBox.information(self, tr('app_title'), tr('model_success'))
+            dialog = UpEngineManagerUI(self, translate=self._tr,
+                                       theme_provider=self._theme_provider,
+                                       file_picker=self._select_files)
+            dialog.exec()
+        finally:
+            if dialog is not None:
+                dialog.deleteLater()
+            if begin is not None and end is not None:
+                end()
+            self.refresh_models()
 
     def retranslate_ui(self):
         tr = self._tr
@@ -232,5 +236,5 @@ class ImageUpscaleUI(QFrame):
         self.btn_output.setText(tr('select_output').replace(' ', '\n', 1))
         self._sync_run_button()
         self.label_upscaler.setText(tr('select_upscaler'))
-        self.btn_add_model.setToolTip(tr('load_upscaler'))
+        self.btn_add_model.setToolTip(self._batch_text('engine_manager') if tr('engine_manager') != 'engine_manager' else 'Upscaler manager')
         self.scale_ui.retranslate_ui()
