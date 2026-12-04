@@ -56,7 +56,8 @@ def _navigation_icon(shape, normal, active, selected, disabled):
 class FileDialogTitleBar(QWidget):
     """Client-side title bar; compositor handles movement where supported."""
 
-    def __init__(self, dialog, theme, normal, active, selected, disabled):
+    def __init__(self, dialog, theme, normal, active, selected, disabled,
+                 emblem_shape='<path d="M3 7V5h6l2 2h10v13H3z"/>'):
         super().__init__(dialog)
         self._dialog = dialog
         self._drag_offset = None
@@ -75,8 +76,7 @@ class FileDialogTitleBar(QWidget):
         emblem.setFixedSize(30, 30)
         emblem.setAlignment(Qt.AlignmentFlag.AlignCenter)
         emblem.setPixmap(_navigation_icon(
-            '<path d="M3 7V5h6l2 2h10v13H3z"/>',
-            normal, active, selected, disabled,
+            emblem_shape, normal, active, selected, disabled,
         ).pixmap(QSize(20, 20)))
         emblem.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         layout.addWidget(emblem)
