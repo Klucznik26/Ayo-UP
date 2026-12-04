@@ -129,5 +129,17 @@
   "lang_co": "korsikera",
   "lang_ca": "katalana",
   "lang_bs": "bosniera",
-  "lang_az": "azerbaijanera"
+  "lang_az": "azerbaijanera",
+  "quality_noise": "Zarata murriztea",
+  "quality_auto": "Automatikoa",
+  "quality_off": "Desaktibatuta",
+  "quality_low": "Txikia",
+  "quality_medium": "Ertaina",
+  "quality_high": "Handia",
+  "quality_detail": "Xehetasunak berreraikitzeko indarra",
+  "quality_color": "Jatorrizko koloreak babestu",
+  "quality_defaults": "Lehenetsiak",
+  "quality_unavailable": "Zarata murrizteko maila batzuk ez daude erabilgarri hautatutako modeloan.",
+  "quality_detail_hint": "% 0: interpolazio klasikoa. % 100: AAren emaitza. Tarteko balioek bi irudiak nahasten dituzte.",
+  "quality_color_hint": "Kolore-desbideratze orokorra murrizten du xehetasunak lausotu gabe."
 }

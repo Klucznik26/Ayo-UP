@@ -129,5 +129,17 @@
   "lang_co": "Corsaicis",
   "lang_ca": "Catalóinis",
   "lang_bs": "Boisnis",
-  "lang_az": "Asarbaiseáinis"
+  "lang_az": "Asarbaiseáinis",
+  "quality_noise": "Laghdú torainn",
+  "quality_auto": "Uathoibríoch",
+  "quality_off": "As",
+  "quality_low": "Íseal",
+  "quality_medium": "Meánach",
+  "quality_high": "Ard",
+  "quality_detail": "Neart atógála mionsonraí",
+  "quality_color": "Cosain na bundathanna",
+  "quality_defaults": "Réamhshocruithe",
+  "quality_unavailable": "Níl roinnt leibhéal laghdaithe torainn ar fáil don mhúnla roghnaithe.",
+  "quality_detail_hint": "0%: idirshuíomh clasaiceach. 100%: toradh AI. Meascann luachanna idirmheánacha an dá íomhá.",
+  "quality_color_hint": "Laghdaíonn sé claonadh foriomlán datha gan mionsonraí a dhoiléiriú."
 }

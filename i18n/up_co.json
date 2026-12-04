@@ -129,5 +129,17 @@
   "lang_co": "corsu",
   "lang_ca": "catalanu",
   "lang_bs": "bosniacu",
-  "lang_az": "azeru"
+  "lang_az": "azeru",
+  "quality_noise": "Riduzzione di u rumore",
+  "quality_auto": "Automatica",
+  "quality_off": "Disattivata",
+  "quality_low": "Bassa",
+  "quality_medium": "Media",
+  "quality_high": "Alta",
+  "quality_detail": "Intensità di ricustruzzione di i ditaglii",
+  "quality_color": "Priservà i culori originali",
+  "quality_defaults": "Valori predefiniti",
+  "quality_unavailable": "Certi livelli di riduzzione di u rumore ùn sò dispunibuli per u mudellu sceltu.",
+  "quality_detail_hint": "0%: interpolazione classica. 100%: risultatu di l’IA. I valori intermedi mischjanu e duie imagine.",
+  "quality_color_hint": "Riduce a dominante di culore generale senza sfucà i ditaglii."
 }

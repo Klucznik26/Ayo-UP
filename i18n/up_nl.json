@@ -129,5 +129,17 @@
   "lang_co": "Corsicaans",
   "lang_ca": "Catalaans",
   "lang_bs": "Bosnisch",
-  "lang_az": "Azerbeidzjaans"
+  "lang_az": "Azerbeidzjaans",
+  "quality_noise": "Ruisonderdrukking",
+  "quality_auto": "Automatisch",
+  "quality_off": "Uit",
+  "quality_low": "Laag",
+  "quality_medium": "Gemiddeld",
+  "quality_high": "Hoog",
+  "quality_detail": "Sterkte van detailreconstructie",
+  "quality_color": "Oorspronkelijke kleuren behouden",
+  "quality_defaults": "Standaardwaarden",
+  "quality_unavailable": "Sommige niveaus van ruisonderdrukking zijn niet beschikbaar voor het gekozen model.",
+  "quality_detail_hint": "0%: klassieke interpolatie. 100%: AI-resultaat. Tussenwaarden mengen beide beelden.",
+  "quality_color_hint": "Vermindert globale kleurzweem zonder details te vervagen."
 }

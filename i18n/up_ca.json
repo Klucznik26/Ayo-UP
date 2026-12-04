@@ -129,5 +129,17 @@
   "lang_co": "cors",
   "lang_ca": "català",
   "lang_bs": "bosnià",
-  "lang_az": "àzeri"
+  "lang_az": "àzeri",
+  "quality_noise": "Reducció del soroll",
+  "quality_auto": "Automàtica",
+  "quality_off": "Desactivada",
+  "quality_low": "Baixa",
+  "quality_medium": "Mitjana",
+  "quality_high": "Alta",
+  "quality_detail": "Intensitat de reconstrucció dels detalls",
+  "quality_color": "Conserva els colors originals",
+  "quality_defaults": "Valors per defecte",
+  "quality_unavailable": "Alguns nivells de reducció del soroll no estan disponibles per al model seleccionat.",
+  "quality_detail_hint": "0%: interpolació clàssica. 100%: resultat de la IA. Els valors intermedis combinen les dues imatges.",
+  "quality_color_hint": "Redueix la dominant de color global sense difuminar els detalls."
 }

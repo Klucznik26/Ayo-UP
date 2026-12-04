@@ -129,5 +129,17 @@
   "lang_co": "korsika",
   "lang_ca": "katalaani",
   "lang_bs": "bosnia",
-  "lang_az": "aserbaidžaani"
+  "lang_az": "aserbaidžaani",
+  "quality_noise": "Müra vähendamine",
+  "quality_auto": "Automaatne",
+  "quality_off": "Väljas",
+  "quality_low": "Madal",
+  "quality_medium": "Keskmine",
+  "quality_high": "Kõrge",
+  "quality_detail": "Detailide taastamise tugevus",
+  "quality_color": "Säilita algsed värvid",
+  "quality_defaults": "Vaikeseaded",
+  "quality_unavailable": "Mõned müra vähendamise tasemed pole valitud mudeli puhul saadaval.",
+  "quality_detail_hint": "0%: klassikaline interpolatsioon. 100%: tehisintellekti tulemus. Vahepealsed väärtused ühendavad kaks pilti.",
+  "quality_color_hint": "Vähendab üldist värvinihet detaile hägustamata."
 }

@@ -129,5 +129,17 @@
   "lang_co": "corso",
   "lang_ca": "catalán",
   "lang_bs": "bosníaco",
-  "lang_az": "acerbaixano"
+  "lang_az": "acerbaixano",
+  "quality_noise": "Redución de ruído",
+  "quality_auto": "Automática",
+  "quality_off": "Desactivada",
+  "quality_low": "Baixa",
+  "quality_medium": "Media",
+  "quality_high": "Alta",
+  "quality_detail": "Intensidade da reconstrución de detalles",
+  "quality_color": "Protexer as cores orixinais",
+  "quality_defaults": "Valores predeterminados",
+  "quality_unavailable": "Algúns niveis de redución de ruído non están dispoñibles para o modelo seleccionado.",
+  "quality_detail_hint": "0%: interpolación clásica. 100%: resultado da IA. Os valores intermedios mesturan ambas as imaxes.",
+  "quality_color_hint": "Reduce a dominante de cor global sen esvaecer os detalles."
 }

@@ -129,5 +129,17 @@
   "lang_co": "Korsesch",
   "lang_ca": "Katalanesch",
   "lang_bs": "Bosnesch",
-  "lang_az": "Aserbaidschanesch"
+  "lang_az": "Aserbaidschanesch",
+  "quality_noise": "Rauschreduktioun",
+  "quality_auto": "Automatesch",
+  "quality_off": "Aus",
+  "quality_low": "Niddreg",
+  "quality_medium": "Mëttel",
+  "quality_high": "Héich",
+  "quality_detail": "Stäerkt vun der Detailrekonstruktioun",
+  "quality_color": "Originalfaarwe schützen",
+  "quality_defaults": "Standardwäerter",
+  "quality_unavailable": "E puer Niveaue vun der Rauschreduktioun si fir de gewielte Modell net disponibel.",
+  "quality_detail_hint": "0%: klassesch Interpolatioun. 100%: KI-Resultat. Zwëschewäerter vermëschen déi zwee Biller.",
+  "quality_color_hint": "Reduzéiert den allgemenge Faarfstéch ouni Detailer onschaarf ze maachen."
 }

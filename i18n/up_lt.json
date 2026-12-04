@@ -129,5 +129,17 @@
   "lang_co": "korsikiečių",
   "lang_ca": "katalonų",
   "lang_bs": "bosnių",
-  "lang_az": "azerbaidžaniečių"
+  "lang_az": "azerbaidžaniečių",
+  "quality_noise": "Triukšmo mažinimas",
+  "quality_auto": "Automatinis",
+  "quality_off": "Išjungtas",
+  "quality_low": "Žemas",
+  "quality_medium": "Vidutinis",
+  "quality_high": "Aukštas",
+  "quality_detail": "Detalių atkūrimo stiprumas",
+  "quality_color": "Išsaugoti originalias spalvas",
+  "quality_defaults": "Numatytieji",
+  "quality_unavailable": "Kai kurie triukšmo mažinimo lygiai pasirinktam modeliui neprieinami.",
+  "quality_detail_hint": "0 %: klasikinė interpoliacija. 100 %: DI rezultatas. Tarpinės vertės sulieja abu vaizdus.",
+  "quality_color_hint": "Mažina bendrą spalvų poslinkį nesuliejant detalių."
 }

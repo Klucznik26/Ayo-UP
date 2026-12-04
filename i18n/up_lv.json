@@ -129,5 +129,17 @@
   "lang_co": "korsikāņu",
   "lang_ca": "katalāņu",
   "lang_bs": "bosniešu",
-  "lang_az": "azerbaidžāņu"
+  "lang_az": "azerbaidžāņu",
+  "quality_noise": "Trokšņu samazināšana",
+  "quality_auto": "Automātiska",
+  "quality_off": "Izslēgta",
+  "quality_low": "Zema",
+  "quality_medium": "Vidēja",
+  "quality_high": "Augsta",
+  "quality_detail": "Detaļu rekonstrukcijas stiprums",
+  "quality_color": "Saglabāt oriģinālās krāsas",
+  "quality_defaults": "Noklusējumi",
+  "quality_unavailable": "Daži trokšņu samazināšanas līmeņi izvēlētajam modelim nav pieejami.",
+  "quality_detail_hint": "0%: klasiskā interpolācija. 100%: MI rezultāts. Starpvērtības apvieno abus attēlus.",
+  "quality_color_hint": "Samazina kopējo krāsu nobīdi, neizpludinot detaļas."
 }

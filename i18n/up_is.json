@@ -129,5 +129,17 @@
   "lang_co": "korsíska",
   "lang_ca": "katalónska",
   "lang_bs": "bosníska",
-  "lang_az": "aserska"
+  "lang_az": "aserska",
+  "quality_noise": "Suðminnkun",
+  "quality_auto": "Sjálfvirk",
+  "quality_off": "Slökkt",
+  "quality_low": "Lág",
+  "quality_medium": "Miðlungs",
+  "quality_high": "Há",
+  "quality_detail": "Styrkur endurgerðar smáatriða",
+  "quality_color": "Vernda upprunalega liti",
+  "quality_defaults": "Sjálfgefið",
+  "quality_unavailable": "Sum stig suðminnkunar eru ekki í boði fyrir valið líkan.",
+  "quality_detail_hint": "0%: hefðbundin brúun. 100%: niðurstaða gervigreindar. Milligildi blanda myndunum tveimur.",
+  "quality_color_hint": "Dregur úr almennum litblæ án þess að gera smáatriði óskýr."
 }
