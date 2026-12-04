@@ -1,6 +1,6 @@
 import re
 
-from PySide6.QtCore import Property
+from PySide6.QtCore import Property, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QRadialGradient
 from PySide6.QtWidgets import QLabel
 
@@ -18,6 +18,8 @@ THEME_DROP_RECIPES = {
 
 
 class FileDropImageUI(QLabel):
+    viewport_resized = Signal()
+
     def __init__(self, parent=None, on_drop=None, *, theme_provider=None):
         super().__init__(parent)
         self.theme_provider = theme_provider or ThemeSelectorLogic.get_theme
@@ -26,6 +28,10 @@ class FileDropImageUI(QLabel):
         self.current_path = None
         self._rotation = 0.0
         self._next_pixmap = None
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.viewport_resized.emit()
 
     @staticmethod
     def _parse_color(value: str | None, fallback: QColor) -> QColor:
