@@ -122,17 +122,25 @@ def select_esrgan_family(staged, *, photo):
             path.unlink()
 
 
-def install(key):
+def package_names(key):
+    name = RELEASES[key][2]
+    return (name + '-photo', name + '-animevideo') if key == 'realesrgan' else (name,)
+
+
+def install(key, *, verify=None):
     repo, tag, name = RELEASES[key]
     models.ensure_model_dirs()
-    desired = (name + "-photo", name + "-animevideo") if key == "realesrgan" else (name,)
+    desired = package_names(key)
     missing = [entry for entry in desired if not (models.MODELS_DIR / entry).exists()]
     if not missing:
         for entry in desired:
             if not models.is_runnable_model(models.MODELS_DIR / entry):
                 raise RuntimeError(f"Existing package is incomplete: {entry}; move it aside before retrying")
         print("  Already installed: " + ", ".join(desired))
-        return
+        if verify is not None:
+            for entry in desired:
+                verify(models.MODELS_DIR / entry)
+        return desired
     with tempfile.TemporaryDirectory(prefix=".install-", dir=models.MODELS_DIR) as temp:
         temporary = Path(temp)
         staged = temporary / "package"
@@ -157,13 +165,18 @@ def install(key):
                 select_esrgan_family(variant, photo=entry.endswith("-photo"))
                 if not models.is_runnable_model(variant):
                     raise RuntimeError(f"Release lacks recognized weights for {entry}")
+                if verify is not None:
+                    verify(variant)
                 variants.append((variant, entry))
             for variant, entry in variants:
                 models.publish_model_directory(variant, entry)
                 print(f"  Installed: {entry}")
         else:
+            if verify is not None:
+                verify(staged)
             models.publish_model_directory(staged, name)
             print(f"  Installed: {name}")
+    return desired
 
 
 def main(argv=None):
