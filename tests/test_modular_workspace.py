@@ -232,6 +232,42 @@ class ModularWorkspaceTest(unittest.TestCase):
             self.assertFalse(core.resume())
             self.assertEqual(core.progress, (0, 0))
 
+    def test_workspace_resize_grows_image_not_file_column(self):
+        core = UpCore()
+        with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
+             patch.object(UpCore, "get_model_names", return_value=["test"]), \
+             patch.object(UpCore, "get_active_model_name", return_value="test"):
+            view = UpWorkspaceUI(core=core, with_settings=False,
+                                   theme_provider=lambda: {}, orbit_painter=False,
+                                   signature_factory=None)
+            self.addCleanup(view.deleteLater)
+            view.resize(1050, 700)
+            view.show()
+            self.app.processEvents()
+            drop = view.file_drop_ui
+            self.assertTrue(core.load(self.paths))
+            # The wide 24x12 test image should exploit extra horizontal space.
+            drop.show_preview(self.paths[0])
+            narrow_width = drop.width()
+            queue_width = view.preview_ui.width()
+            old_image_width = drop.preview_label.pixmap().width()
+            view.resize(1500, 700)
+            self.app.processEvents()
+            self.assertEqual(view.preview_ui.width(), queue_width)
+            self.assertGreater(drop.width(), narrow_width)
+            pixmap = drop.preview_label.pixmap()
+            self.assertGreater(pixmap.width(), old_image_width)
+            self.assertLessEqual(abs(pixmap.width() - 2*pixmap.height()), 1)
+            drop.show_comparison(self.paths[0], self.paths[0])
+            drop.compare_widget._divider_ratio = 0.3
+            view.resize(1100, 700)
+            self.app.processEvents()
+            self.assertIs(drop.stack_layout.currentWidget(), drop.compare_widget)
+            self.assertTrue(drop.compare_widget.has_images())
+            self.assertAlmostEqual(drop.compare_widget._divider_ratio, 0.3)
+            self.assertEqual(view.preview_ui.width(), queue_width)
+            view.close()
+
     def test_host_workspace_and_panel_signals(self):
         core = UpCore()
         with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
