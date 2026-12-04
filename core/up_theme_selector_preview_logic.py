@@ -1,4 +1,12 @@
 THEME_COLORS = {
+    'emerald': {
+        'window_bg': '#0B1211',
+        'panel_bg': '#152320',
+        'text': '#D4EAE3',
+        'glow': '#04D9A0',
+        'close_hover': 'rgba(4, 217, 160, 0.16)',
+        'border': '#29443B',
+    },
     'dark': {
         'window_bg': 'rgba(6, 14, 11, 0.30)',
         'panel_bg': 'rgba(10, 25, 20, 0.30)',
