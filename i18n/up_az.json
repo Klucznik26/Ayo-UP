@@ -129,5 +129,17 @@
   "lang_co": "korsika dili",
   "lang_ca": "katalan dili",
   "lang_bs": "bosniya dili",
-  "lang_az": "Azərbaycan dili"
+  "lang_az": "Azərbaycan dili",
+  "quality_noise": "Küyün azaldılması",
+  "quality_auto": "Avtomatik",
+  "quality_off": "Söndürülüb",
+  "quality_low": "Aşağı",
+  "quality_medium": "Orta",
+  "quality_high": "Yüksək",
+  "quality_detail": "Detalların bərpası gücü",
+  "quality_color": "Orijinal rəngləri qoru",
+  "quality_defaults": "İlkin dəyərlər",
+  "quality_unavailable": "Seçilmiş model üçün bəzi küy azaltma səviyyələri mövcud deyil.",
+  "quality_detail_hint": "0%: klassik interpolyasiya. 100%: süni intellekt nəticəsi. Aralıq dəyərlər iki şəkli qarışdırır.",
+  "quality_color_hint": "Detalları bulanıqlaşdırmadan ümumi rəng sapmasını azaldır."
 }

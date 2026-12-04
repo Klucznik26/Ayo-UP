@@ -129,5 +129,17 @@
   "lang_co": "Korsiku",
   "lang_ca": "Katalan",
   "lang_bs": "Bożnijak",
-  "lang_az": "Ażerbajġani"
+  "lang_az": "Ażerbajġani",
+  "quality_noise": "Tnaqqis tal-istorbju",
+  "quality_auto": "Awtomatiku",
+  "quality_off": "Mitfi",
+  "quality_low": "Baxx",
+  "quality_medium": "Medju",
+  "quality_high": "Għoli",
+  "quality_detail": "Saħħa tar-rikostruzzjoni tad-dettalji",
+  "quality_color": "Ippreserva l-kuluri oriġinali",
+  "quality_defaults": "Valuri awtomatiċi",
+  "quality_unavailable": "Xi livelli ta’ tnaqqis tal-istorbju mhumiex disponibbli għall-mudell magħżul.",
+  "quality_detail_hint": "0%: interpolazzjoni klassika. 100%: riżultat tal-AI. Valuri intermedji jħalltu ż-żewġ immaġnijiet.",
+  "quality_color_hint": "Inaqqas id-devjazzjoni ġenerali tal-kulur mingħajr ma jċajpar id-dettalji."
 }

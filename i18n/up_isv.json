@@ -129,5 +129,17 @@
   "lang_co": "korsikansky",
   "lang_ca": "katalansky",
   "lang_bs": "bosnijsky",
-  "lang_az": "azerbajdžansky"
+  "lang_az": "azerbajdžansky",
+  "quality_noise": "Umenšanje šuma",
+  "quality_auto": "Avtomatično",
+  "quality_off": "Izključeno",
+  "quality_low": "Nizko",
+  "quality_medium": "Srědnje",
+  "quality_high": "Vysoko",
+  "quality_detail": "Sila rekonstrukcije detaljev",
+  "quality_color": "Sohrani originalne cvěty",
+  "quality_defaults": "Prědustavjene",
+  "quality_unavailable": "Něktore stupnje umenšanja šuma ne sut dostupne dlja izbranogo modela.",
+  "quality_detail_hint": "0%: klasična interpolacija. 100%: rezultat AI. Srědnje cěnnosti směšivajut oba obraza.",
+  "quality_color_hint": "Umenšaje obče odchyljenje cvětov bez razmyvanja detaljev."
 }

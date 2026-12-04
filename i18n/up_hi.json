@@ -129,5 +129,17 @@
   "lang_co": "कोर्सिकन",
   "lang_ca": "कातालान",
   "lang_bs": "बोस्नियाई",
-  "lang_az": "अज़रबैजानी"
+  "lang_az": "अज़रबैजानी",
+  "quality_noise": "शोर में कमी",
+  "quality_auto": "स्वचालित",
+  "quality_off": "बंद",
+  "quality_low": "कम",
+  "quality_medium": "मध्यम",
+  "quality_high": "अधिक",
+  "quality_detail": "विवरण पुनर्निर्माण की तीव्रता",
+  "quality_color": "मूल रंग सुरक्षित रखें",
+  "quality_defaults": "डिफ़ॉल्ट",
+  "quality_unavailable": "चुने गए मॉडल के लिए शोर कम करने के कुछ स्तर उपलब्ध नहीं हैं।",
+  "quality_detail_hint": "0%: पारंपरिक इंटरपोलेशन। 100%: AI का परिणाम। बीच के मान दोनों चित्रों को मिलाते हैं।",
+  "quality_color_hint": "विवरण धुंधले किए बिना समग्र रंग विचलन कम करता है।"
 }

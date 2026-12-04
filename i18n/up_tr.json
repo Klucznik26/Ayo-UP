@@ -129,5 +129,17 @@
   "lang_co": "Korsikaca",
   "lang_ca": "Katalanca",
   "lang_bs": "Boşnakça",
-  "lang_az": "Azerbaycanca"
+  "lang_az": "Azerbaycanca",
+  "quality_noise": "Gürültü azaltma",
+  "quality_auto": "Otomatik",
+  "quality_off": "Kapalı",
+  "quality_low": "Düşük",
+  "quality_medium": "Orta",
+  "quality_high": "Yüksek",
+  "quality_detail": "Ayrıntı yeniden oluşturma gücü",
+  "quality_color": "Orijinal renkleri koru",
+  "quality_defaults": "Varsayılanlar",
+  "quality_unavailable": "Bazı gürültü azaltma düzeyleri seçilen modelde kullanılamıyor.",
+  "quality_detail_hint": "%0: klasik enterpolasyon. %100: yapay zekâ sonucu. Ara değerler iki görüntüyü harmanlar.",
+  "quality_color_hint": "Ayrıntıları bulanıklaştırmadan genel renk kaymasını azaltır."
 }

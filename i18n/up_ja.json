@@ -129,5 +129,17 @@
   "lang_co": "コルシカ語",
   "lang_ca": "カタルーニャ語",
   "lang_bs": "ボスニア語",
-  "lang_az": "アゼルバイジャン語"
+  "lang_az": "アゼルバイジャン語",
+  "quality_noise": "ノイズ低減",
+  "quality_auto": "自動",
+  "quality_off": "オフ",
+  "quality_low": "低",
+  "quality_medium": "中",
+  "quality_high": "高",
+  "quality_detail": "ディテール再構成の強度",
+  "quality_color": "元の色を保持",
+  "quality_defaults": "既定値",
+  "quality_unavailable": "選択したモデルでは利用できないノイズ低減レベルがあります。",
+  "quality_detail_hint": "0%：従来の補間。100%：AIの結果。中間値では2つの画像を合成します。",
+  "quality_color_hint": "細部をぼかさずに全体的な色かぶりを軽減します。"
 }

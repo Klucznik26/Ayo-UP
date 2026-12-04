@@ -129,5 +129,17 @@
   "lang_co": "korsikanisht",
   "lang_ca": "katalanisht",
   "lang_bs": "boshnjakisht",
-  "lang_az": "azerbajxhanisht"
+  "lang_az": "azerbajxhanisht",
+  "quality_noise": "Reduktimi i zhurmës",
+  "quality_auto": "Automatik",
+  "quality_off": "Çaktivizuar",
+  "quality_low": "I ulët",
+  "quality_medium": "Mesatar",
+  "quality_high": "I lartë",
+  "quality_detail": "Fuqia e rindërtimit të detajeve",
+  "quality_color": "Ruaj ngjyrat origjinale",
+  "quality_defaults": "Parazgjedhjet",
+  "quality_unavailable": "Disa nivele të reduktimit të zhurmës nuk janë të disponueshme për modelin e zgjedhur.",
+  "quality_detail_hint": "0%: interpolim klasik. 100%: rezultat i IA-së. Vlerat e ndërmjetme përziejnë dy imazhet.",
+  "quality_color_hint": "Zvogëlon devijimin e përgjithshëm të ngjyrave pa mjegulluar detajet."
 }

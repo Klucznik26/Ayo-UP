@@ -129,5 +129,17 @@
   "lang_co": "Kikosika",
   "lang_ca": "Kikatalani",
   "lang_bs": "Kibosnia",
-  "lang_az": "Kiazerbaijani"
+  "lang_az": "Kiazerbaijani",
+  "quality_noise": "Upunguzaji wa kelele za picha",
+  "quality_auto": "Kiotomatiki",
+  "quality_off": "Umezimwa",
+  "quality_low": "Chini",
+  "quality_medium": "Wastani",
+  "quality_high": "Juu",
+  "quality_detail": "Kiwango cha urejeshaji wa maelezo",
+  "quality_color": "Hifadhi rangi asili",
+  "quality_defaults": "Chaguo-msingi",
+  "quality_unavailable": "Baadhi ya viwango vya kupunguza kelele havipatikani kwa modeli iliyochaguliwa.",
+  "quality_detail_hint": "0%: ukadiriaji wa kawaida wa pikseli. 100%: matokeo ya AI. Thamani za kati huchanganya picha zote mbili.",
+  "quality_color_hint": "Hupunguza mkengeuko wa jumla wa rangi bila kufifisha maelezo."
 }

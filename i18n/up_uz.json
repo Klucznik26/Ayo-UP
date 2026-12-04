@@ -129,5 +129,17 @@
   "lang_co": "korsikacha",
   "lang_ca": "katalancha",
   "lang_bs": "bosniyacha",
-  "lang_az": "ozarbayjoncha"
+  "lang_az": "ozarbayjoncha",
+  "quality_noise": "Shovqinni kamaytirish",
+  "quality_auto": "Avtomatik",
+  "quality_off": "O‘chirilgan",
+  "quality_low": "Past",
+  "quality_medium": "O‘rtacha",
+  "quality_high": "Yuqori",
+  "quality_detail": "Tafsilotlarni tiklash kuchi",
+  "quality_color": "Asl ranglarni saqlash",
+  "quality_defaults": "Standart qiymatlar",
+  "quality_unavailable": "Tanlangan model uchun shovqinni kamaytirishning ayrim darajalari mavjud emas.",
+  "quality_detail_hint": "0%: klassik interpolyatsiya. 100%: sun’iy intellekt natijasi. Oraliq qiymatlar ikki tasvirni aralashtiradi.",
+  "quality_color_hint": "Tafsilotlarni xiralashtirmasdan umumiy rang og‘ishini kamaytiradi."
 }
