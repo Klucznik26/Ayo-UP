@@ -14,10 +14,31 @@ ApplicationWindow {
     color: "#171b20"
     property real pointerX: 0.4
     property real pointerY: 0.4
-    property color metal: ["#aaaeb2", "#525963", "#aa7558", "#d9af49",
-                           "#d2d7de", "#078b4d", "#e0e9f4", "#bc1246",
-                           "#cb8016", "#b0a078", "#b3cbd2"][material.currentIndex]
-    property real materialMode: [0,0,0,0,0,1,2,1,3,4,5][material.currentIndex]
+    readonly property var materials: [
+        {name: "Aluminium", tint: "#aaaeb2", mode: 0},
+        {name: "Ciemny tytan", tint: "#525963", mode: 0},
+        {name: "Miedź", tint: "#aa7558", mode: 0},
+        {name: "Szczotkowane złoto", tint: "#d9af49", mode: 0},
+        {name: "Szczotkowane srebro", tint: "#d2d7de", mode: 0},
+        {name: "Szmaragd", tint: "#078b4d", mode: 1},
+        {name: "Diament", tint: "#e0e9f4", mode: 2},
+        {name: "Rubin", tint: "#bc1246", mode: 1},
+        {name: "Bursztyn", tint: "#cb8016", mode: 3},
+        {name: "Sznury lniane", tint: "#b0a078", mode: 4},
+        {name: "Matowe mrożone szkło", tint: "#b3cbd2", mode: 5},
+        {name: "Przegrzana stal", tint: "#64717d", mode: 6},
+        {name: "Karbon", tint: "#252a32", mode: 7},
+        {name: "Stare drewno", tint: "#805b3b", mode: 8},
+        {name: "Marmur", tint: "#d1ccc1", mode: 9},
+        {name: "Granit", tint: "#9b938a", mode: 10},
+        {name: "Bazalt", tint: "#33383b", mode: 11},
+        {name: "Chropowaty tytan", tint: "#888e96", mode: 12},
+        {name: "Andezyt", tint: "#777771", mode: 13},
+        {name: "Ceglana pustynia", tint: "#b65b35", mode: 14}
+    ]
+    property var selectedMaterial: materials[Math.max(0, material.currentIndex)]
+    property color metal: selectedMaterial.tint
+    property real materialMode: selectedMaterial.mode
 
     component MaterialSample: MaterialPanel {
         shaderUrl: win.shaderUrl
@@ -134,13 +155,12 @@ ApplicationWindow {
                     ComboBox {
                         id: material
                         Layout.fillWidth: true
-                        model: ["Aluminium", "Ciemny tytan", "Miedź", "Szczotkowane złoto",
-                                "Szczotkowane srebro", "Szmaragd", "Diament", "Rubin",
-                                "Bursztyn", "Sznury lniane", "Matowe mrożone szkło"]
+                        model: win.materials
+                        textRole: "name"
                     }
                     Param { id: grain; label: "Intensywność faktury"; to: 2; value: 1.0 }
-                    Param { id: disorder; label: "Chaos / skala faktury"; value: 0.65 }
-                    Param { id: curve; label: "Wypukłość"; value: 0.82 }
+                    Param { id: disorder; label: win.materialMode === 14 ? "Nieregularność / skala wydm" : "Chaos / skala faktury"; value: 0.65 }
+                    Param { id: curve; label: win.materialMode === 14 ? "Wysokość wydm" : "Wypukłość"; value: 0.82 }
                     Param { id: rough; label: "Szorstkość refleksu"; value: 0.36 }
                     Param { id: aniso; label: "Anizotropia (metale)"; value: 0.75 }
                     Param { id: power; label: "Natężenie światła"; to: 1.5; value: 1.0 }
