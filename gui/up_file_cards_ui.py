@@ -23,7 +23,7 @@ def _mix(a, b, amount):
 
 
 def _color(theme, key, palette, role):
-    value = QColor(theme[key])
+    value = QColor(theme.get(key, ''))
     return value if value.isValid() else palette.color(role)
 
 
@@ -76,7 +76,7 @@ class FileCardDelegate(QStyledItemDelegate):
             fmt = "—"
         resolution, size = self.details(path)
         status = index.data(STATUS_ROLE)
-        theme = ThemeSelectorLogic.get_theme()
+        theme = self.view.theme_provider()
         pal = option.palette
         surface = _color(theme, "field_alt_bg", pal, QPalette.ColorRole.Base)
         text = _color(theme, "text", pal, QPalette.ColorRole.Text)
@@ -136,7 +136,7 @@ class FileCardDelegate(QStyledItemDelegate):
                 painter.drawText(QPointF(rect.left()+9, rect.top()+34),
                                  resolution + "  " + size)
 
-            if hovered and self.view.hover_clock.isValid():
+            if hovered and self.view.orbit_painter is not False and self.view.hover_clock.isValid():
                 track = QPainterPath()
                 inner = rect.adjusted(2,2,-2,-2)
                 track.arcMoveTo(QRectF(inner.right()-10, inner.top(),10,10), 90)
@@ -145,7 +145,7 @@ class FileCardDelegate(QStyledItemDelegate):
                 track.arcTo(QRectF(inner.left(),inner.bottom()-10,10,10),-90,-90)
                 track.arcTo(QRectF(inner.left(),inner.top(),10,10),180,-90)
                 track.closeSubpath()
-                paint_silver_orbit(painter, track, self.view.hover_clock.elapsed())
+                self.view.orbit_painter(painter, track, self.view.hover_clock.elapsed())
         finally:
             painter.restore()
 
@@ -192,7 +192,7 @@ class FileCardDelegate(QStyledItemDelegate):
         if status:
             mark = "✓" if status == "done" else "!"
             mark_w = sm.horizontalAdvance(mark)
-            painter.setPen(accent if status == "done" else QColor(theme["danger"]))
+            painter.setPen(accent if status == "done" else _color(theme, "danger", self.view.palette(), QPalette.ColorRole.Text))
             painter.drawText(QPointF(right-mark_w, baseline), mark)
             right -= mark_w+6
             painter.setPen(muted)
@@ -205,8 +205,10 @@ class FileCardDelegate(QStyledItemDelegate):
 
 class FileCardList(QListWidget):
     """Retains QListWidget's row API and paints only visible items."""
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, theme_provider=None, orbit_painter=None):
         super().__init__(parent)
+        self.theme_provider = theme_provider or ThemeSelectorLogic.get_theme
+        self.orbit_painter = paint_silver_orbit if orbit_painter is None else orbit_painter
         self.hover_row = -1
         self.hover_clock = QElapsedTimer()
         self.reorder_clock = QElapsedTimer()
@@ -263,7 +265,7 @@ class FileCardList(QListWidget):
         row = self.indexAt(event.position().toPoint()).row()
         if row != self.hover_row:
             self.hover_row = row
-            if row >= 0:
+            if row >= 0 and self.orbit_painter is not False:
                 self.hover_clock.start()
                 self._timer.start()
             else:
@@ -281,5 +283,5 @@ class FileCardList(QListWidget):
         if self.reorder_progress() >= 1:
             self.reorder_clock.invalidate()
         self.viewport().update()
-        if self.hover_row < 0 and not self.reorder_clock.isValid():
+        if (self.hover_row < 0 or self.orbit_painter is False) and not self.reorder_clock.isValid():
             self._timer.stop()
