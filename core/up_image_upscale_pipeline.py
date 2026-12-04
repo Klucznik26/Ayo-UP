@@ -17,7 +17,7 @@ def run_single_pass(engine_bin: Path, model_dir: Path, input_image: Path, output
     cmd = [
         str(engine_bin), '-i', str(input_image), '-o', str(output_image), '-s', '2', '-m', str(model_dir),
     ]
-    subprocess.run(cmd, check=True)
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def run_upscale_pipeline(input_image: str | Path, output_image: str | Path, scale: int) -> None:

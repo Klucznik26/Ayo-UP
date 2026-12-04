@@ -1,14 +1,12 @@
 import os
 
-from PySide6.QtCore import QSize, Signal, QRect, QEvent
-from PySide6.QtGui import QIcon, QColor, Qt, QPixmap, QImage
+from PySide6.QtCore import QSize, Signal, QEvent, QTimer
+from PySide6.QtGui import QIcon, QColor, Qt, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QGraphicsDropShadowEffect, QPushButton, QSpacerItem, QSizePolicy, QVBoxLayout
 
+from core.up_icon_crop_logic import crop_alpha_pixmap
 from core.up_settings_logic import SettingsLogic
 from core.up_theme_selector_logic import ThemeSelectorLogic
-from gui.up_settings_info_ui import SettingsInfoUI
-from gui.up_settings_language_ui import SettingsLanguageUI
-from gui.up_theme_selector_ui import ThemeSelectorUI
 
 
 class SettingsUI(QFrame):
@@ -40,7 +38,7 @@ class SettingsUI(QFrame):
             btn_shadow.setColor(QColor(4, 227, 138, 0)) # Szmaragdowy neon (domyślnie przezroczysty)
             button.setGraphicsEffect(btn_shadow)
             button.installEventFilter(self)
-        self.btn_logo.clicked.connect(lambda: SettingsInfoUI('1.7.0', self).exec())
+        self.btn_logo.clicked.connect(self._open_info)
         self.btn_lang.clicked.connect(self._open_language_selector)
         self.btn_theme.clicked.connect(self._open_theme_selector)
         self.btn_close.clicked.connect(self.close_requested.emit)
@@ -49,8 +47,8 @@ class SettingsUI(QFrame):
         layout.addWidget(self.btn_lang, 0, Qt.AlignCenter)
         layout.addWidget(self.btn_theme, 0, Qt.AlignCenter)
         layout.addWidget(self.btn_close, 0, Qt.AlignCenter)
-        self._load_icons()
         self.retranslate_ui()
+        QTimer.singleShot(0, self._load_icons)
 
     def eventFilter(self, obj, event):
         # Animacja powiększania i świecenia po najechaniu myszką
@@ -90,7 +88,7 @@ class SettingsUI(QFrame):
         if os.path.exists(lang_path):
             self.btn_lang.setText('')
             pixmap = QPixmap(lang_path)
-            cropped_pixmap = self._crop_pixmap(pixmap)
+            cropped_pixmap = crop_alpha_pixmap(pixmap)
             self.btn_lang.setIcon(QIcon(cropped_pixmap))
             self.btn_lang.setIconSize(QSize(32, 32))
         else:
@@ -101,7 +99,7 @@ class SettingsUI(QFrame):
         if os.path.exists(theme_path):
             self.btn_theme.setText('')
             pixmap = QPixmap(theme_path)
-            cropped_pixmap = self._crop_pixmap(pixmap)
+            cropped_pixmap = crop_alpha_pixmap(pixmap)
             self.btn_theme.setIcon(QIcon(cropped_pixmap))
             self.btn_theme.setIconSize(QSize(32, 32))
         else:
@@ -112,34 +110,28 @@ class SettingsUI(QFrame):
         if os.path.exists(exit_path):
             self.btn_close.setText('')
             pixmap = QPixmap(exit_path)
-            cropped_pixmap = self._crop_pixmap(pixmap)
+            cropped_pixmap = crop_alpha_pixmap(pixmap)
             self.btn_close.setIcon(QIcon(cropped_pixmap))
             self.btn_close.setIconSize(QSize(32, 32))
         else:
             self.btn_close.setText('⏻')
             print(f"[DEBUG] Nie znaleziono ikony wyjścia: {exit_path}")
 
-    def _crop_pixmap(self, pixmap: QPixmap) -> QPixmap:
-        if pixmap.isNull():
-            return pixmap
-        image = pixmap.toImage().convertToFormat(QImage.Format_ARGB32)
-        w, h = image.width(), image.height()
-        min_x, min_y, max_x, max_y = w, h, -1, -1
-        for y in range(h):
-            for x in range(w):
-                if (image.pixel(x, y) >> 24) & 0xFF > 5:
-                    min_x, max_x = min(min_x, x), max(max_x, x)
-                    min_y, max_y = min(min_y, y), max(max_y, y)
-        if min_x <= max_x and min_y <= max_y:
-            return pixmap.copy(QRect(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
-        return pixmap
+    def _open_info(self):
+        from gui.up_settings_info_ui import SettingsInfoUI
+
+        SettingsInfoUI('1.7.1', parent=self).exec()
 
     def _open_language_selector(self):
+        from gui.up_settings_language_ui import SettingsLanguageUI
+
         dialog = SettingsLanguageUI(self)
         dialog.language_selected.connect(self._apply_language)
         dialog.exec()
 
     def _open_theme_selector(self):
+        from gui.up_theme_selector_ui import ThemeSelectorUI
+
         dialog = ThemeSelectorUI(self)
         dialog.theme_selected.connect(self._apply_theme)
         dialog.exec()

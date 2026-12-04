@@ -12,20 +12,24 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from PySide6.QtWidgets import QApplication
-from PySide6.QtGui import QFont
-from gui.up_main_ui import MainUI
+from PySide6.QtGui import QFontDatabase
 
 def main():
     app = QApplication(sys.argv)
-    
-    # Ustawienie globalnej czcionki z dobrymi fallbackami dla nietypowych znaków i CJK
+
+    # Wybierz jedną dostępną rodzinę zamiast całego stosu fallbacków,
+    # bo Qt potrafi wtedy generować hałaśliwe warningi z font db.
     font = app.font()
-    font.setFamilies(["Noto Sans", "Segoe UI", "Ubuntu", "sans-serif"])
+    families = set(QFontDatabase.families())
+    preferred = ['DejaVu Sans', 'Noto Sans', 'Liberation Sans']
+    selected = next((name for name in preferred if name in families), font.family())
+    font.setFamily(selected)
     app.setFont(font)
 
     # Ładowanie warstwy logicznej zgodnie z konwencją {app}_{component}_logic
     from core.up_theme_selector_logic import ThemeSelectorLogic
     from core.up_settings_logic import SettingsLogic
+    from gui.up_main_ui import MainUI
     
     ThemeSelectorLogic.apply(app)
     SettingsLogic.setup_qt_translations(app)

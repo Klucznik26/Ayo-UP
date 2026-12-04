@@ -1,4 +1,4 @@
-# AyoUP 1.7.0 – Intelligent Multi-Model Image Upscaler 🚀🖼️
+# AyoUP 1.7.1 – Intelligent Multi-Model Image Upscaler 🚀🖼️
 
 AyoUP is a fast and lightweight desktop image upscaler supporting multiple **NCNN-based Vulkan engines**.
 
@@ -24,7 +24,7 @@ Part of the **Ayo Ecosystem**.
 
 ---
 
-## 🆕 What’s New in 1.7.0
+## 🆕 What’s New in 1.7.1
 
 ### 🎨 Redesigned "Ayo Dark" Theme & UI Enhancements
 - **Deep Emerald Aesthetics:** The Dark Theme has been completely rebuilt from the ground up, featuring deep black-green backgrounds, custom borders, and beautiful emerald neon accents.
