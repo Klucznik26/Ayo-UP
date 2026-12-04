@@ -5,6 +5,7 @@ from config.settings import load_settings, save_settings
 
 
 _LANG_CACHE = {}
+_ISO_MAP = {'cz': 'cs', 'si': 'sl', 'ge': 'ka', 'ua': 'uk', 'ee': 'et', 'gr': 'el'}
 
 
 class SettingsLogic:
@@ -49,8 +50,7 @@ class SettingsLogic:
     @staticmethod
     def get_translations(lang_code: str) -> dict:
         # Mapowanie starszych/niestandardowych kodów na standardowe pliki ISO
-        iso_map = {'cz': 'cs', 'si': 'sl', 'ge': 'ka', 'ua': 'uk', 'ee': 'et', 'gr': 'el'}
-        lang_code = iso_map.get(lang_code, lang_code)
+        lang_code = _ISO_MAP.get(lang_code, lang_code)
 
         if lang_code in _LANG_CACHE:
             return _LANG_CACHE[lang_code]
@@ -66,7 +66,45 @@ class SettingsLogic:
 
     @staticmethod
     def setup_qt_translations(app):
-        return
+        """Install Qt's own dialog translations for the selected AyoUP language."""
+        from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+
+        if app is None:
+            return
+
+        # Keep a Python reference: installTranslator does not take ownership.
+        previous = getattr(app, '_ayoup_qt_translators', [])
+        for translator in previous:
+            app.removeTranslator(translator)
+        app._ayoup_qt_translators = []
+
+        code = SettingsLogic.get_language()
+        code = _ISO_MAP.get(code, code)
+        locale = QLocale(code)
+        if locale.language() in (QLocale.Language.C, QLocale.Language.English):
+            # Qt's original strings are English; remove the previous catalog.
+            return
+
+        paths = [
+            Path(__file__).resolve().parent.parent / 'i18n' / 'qt',
+            Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)),
+            Path('/usr/share/qt6/translations'),
+            Path('/usr/lib64/qt6/translations'),
+            Path('/usr/lib/qt6/translations'),
+        ]
+        for catalog in ('qtbase', 'qtdeclarative'):
+            translator = QTranslator()
+            for directory in dict.fromkeys(paths):
+                if directory.is_dir() and translator.load(
+                    locale, catalog, '_', str(directory)
+                ):
+                    if app.installTranslator(translator):
+                        app._ayoup_qt_translators.append(translator)
+                        break
+            else:
+                if catalog == 'qtbase':
+                    print(f"[AyoUP] Missing Qt translations for {code}: {catalog}")
+
 
     @staticmethod
     def tr(key: str) -> str:
