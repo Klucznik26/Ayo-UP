@@ -32,12 +32,17 @@ class UpController(QObject):
         core.item_started.connect(self._item_started)
         core.item_finished.connect(self._item_finished)
         core.batch_finished.connect(self._batch_finished)
+        core.model_changed.connect(self._model_changed)
 
         state = core.state()
         self._queue_changed(state, False)
         if state.has_files:
             self._selection_changed(state)
         self._busy_changed(core.busy)
+        if core.busy:
+            current, total = core.progress
+            self.control.set_progress(current, total)
+            self.control.show_status(self._processing(current, total))
 
     @Slot(object, bool)
     def _queue_changed(self, state, shuffle):
@@ -46,8 +51,12 @@ class UpController(QObject):
         self.control.set_ready_state(state.is_ready_to_run)
         if not shuffle:
             self.control.clear_status()
-            for path, output in self.core.session.output_files.items():
-                self.files.set_result(path, bool(output))
+            for path, (output, error) in self.core.results().items():
+                self.files.set_result(path, bool(output and not error))
+
+    @Slot(object)
+    def _model_changed(self, state):
+        self.control.set_ready_state(state.is_ready_to_run)
 
     @Slot(object)
     def _selection_changed(self, state):
