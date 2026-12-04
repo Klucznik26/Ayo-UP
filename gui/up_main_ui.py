@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, QThread, QTimer
+from PySide6.QtCore import QSignalBlocker, Qt, QThread, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QVBoxLayout, QWidget
 
 from core.up_batch_worker_logic import BatchWorkerLogic
@@ -64,6 +64,8 @@ class MainUI(QMainWindow):
         self.image_upscale_ui.files_requested.connect(self._load)
         self.image_upscale_ui.run_requested.connect(self._run)
         self.preview_ui.file_list.currentRowChanged.connect(self._on_file_selected)
+        self.preview_ui.sort_requested.connect(self._cycle_sort)
+        self.preview_ui.step_requested.connect(self._step_preview)
         self.retranslate_ui()
 
     def _build_startup_ui(self):
@@ -85,15 +87,35 @@ class MainUI(QMainWindow):
         self._layout.addWidget(self._startup_widget)
 
     def _load(self, paths):
-        if self.image_upscale_ui is None:
+        if self.image_upscale_ui is None or self._batch_thread is not None:
             return
         valid_files = self.session_logic.load_paths(paths)
         if not valid_files:
             return
         state = self.session_logic.state()
-        self.preview_ui.update_files(state.input_files)
+        self.preview_ui.update_files(state.input_files, state.current_index,
+                                     self.session_logic.SORT_MODES[self.session_logic.sort_index])
         self.image_upscale_ui.set_ready_state(state.is_ready_to_run)
         self.image_upscale_ui.clear_status()
+
+    def _cycle_sort(self):
+        if self._batch_thread is not None or len(self.session_logic.input_files) < 2:
+            return
+        state = self.session_logic.cycle_sort()
+        # The displayed image is unchanged; only its position in the queue moves.
+        with QSignalBlocker(self.preview_ui.file_list):
+            self.preview_ui.update_files(
+                state.input_files, state.current_index,
+                self.session_logic.SORT_MODES[self.session_logic.sort_index],
+                shuffle=True,
+            )
+
+    def _step_preview(self, delta):
+        if self._batch_thread is not None or not self.session_logic.input_files:
+            return
+        index = max(0, min(len(self.session_logic.input_files)-1,
+                           self.session_logic.current_index + delta))
+        self.preview_ui.file_list.setCurrentRow(index)
 
     def _run(self, scale, output_dir):
         state = self.session_logic.state()
@@ -125,7 +147,9 @@ class MainUI(QMainWindow):
             return
         self.image_upscale_ui.show_status(ImageUpscaleLogic.processing_message(index, total))
         if path in self.session_logic.input_files:
-            self.preview_ui.file_list.setCurrentRow(self.session_logic.input_files.index(path))
+            index = self.session_logic.input_files.index(path)
+            self.session_logic.set_current_index(index)
+            self.preview_ui.file_list.setCurrentRow(index)
             self.file_drop_ui.transition_preview(path)
 
     def _on_item_finished(self, index, total, _path, _output_path, _error):
