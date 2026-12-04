@@ -2,10 +2,11 @@ import os
 
 from PySide6.QtCore import QSignalBlocker, QTimer, Signal
 from PySide6.QtGui import QColor, QPixmap, Qt
-from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QLabel, QListWidget, QSizePolicy, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QLabel, QSizePolicy, QVBoxLayout
 
 from core.up_settings_logic import SettingsLogic
 from gui.up_preview_widgets import PreviewFanUI
+from gui.up_file_cards_ui import FileCardList
 
 
 class PreviewUI(QFrame):
@@ -35,7 +36,7 @@ class PreviewUI(QFrame):
         self.sort_label.setProperty('secondary', True); self.sort_label.hide()
         fan_policy = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding); fan_policy.setRetainSizeWhenHidden(True); self.fan_ui.setSizePolicy(fan_policy)
         self.out_name = QLabel(); self.out_name.setObjectName('fileCountLabel'); self.out_name.setAlignment(Qt.AlignCenter); self.out_name.hide()
-        self.file_list = QListWidget(); self.file_list.setObjectName('fileList')
+        self.file_list = FileCardList(); self.file_list.setObjectName('fileList')
         self.file_list.currentRowChanged.connect(self.fan_ui.set_current)
         self.logo_label = QLabel(); self.logo_label.setAlignment(Qt.AlignCenter)
         top_layout = QVBoxLayout(self.top_glass); top_layout.addWidget(self.fan_ui); top_layout.addWidget(self.out_name, 0, Qt.AlignCenter); top_layout.addWidget(self.sort_label, 0, Qt.AlignCenter)
@@ -53,9 +54,7 @@ class PreviewUI(QFrame):
     def update_files(self, paths: list[str], current=0, sort_mode=('name', False), shuffle=False):
         self._sort_mode = sort_mode
         with QSignalBlocker(self.file_list):
-            self.file_list.clear()
-            for path in paths:
-                self.file_list.addItem(os.path.basename(path))
+            self.file_list.set_paths(paths, shuffle=shuffle)
         self.fan_ui.set_images(paths, current, shuffle)
         if self.file_list.count() > 0:
             self.file_list.setCurrentRow(max(0, min(current, self.file_list.count()-1)))
