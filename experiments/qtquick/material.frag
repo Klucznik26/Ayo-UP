@@ -33,29 +33,60 @@ float fbm(vec2 p) {
          +0.13*noise2(p*4.11+31.0)+0.07*noise2(p*8.17+53.0);
 }
 vec3 crystal(vec2 uv, vec2 size, vec3 base, vec3 l, vec3 n, float diamond) {
-    // Triangular facets with stable pseudo-random normals and optical glints.
-    vec2 p = uv*size/mix(29.0,12.0,ubuf.chaos);
-    p.x += p.y*0.36;
-    vec2 cell = floor(p), f = fract(p);
-    float tri = step(1.0,f.x+f.y);
-    vec2 seed = cell+vec2(tri*47.7,tri*19.1);
-    float a = hash(seed+3.0), b = hash(seed+7.0);
-    vec3 fn = normalize(n+vec3((a-0.5)*1.8,(b-0.5)*1.8,0.12));
-    vec3 h = normalize(l+vec3(0,0,1));
-    float ndl = max(dot(fn,l),0.0);
-    float shine = pow(max(dot(fn,h),0.0),mix(85.0,9.0,ubuf.roughness));
-    float depth = hash(seed+11.0);
-    float edge = min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
-    edge = min(edge,abs(f.x+f.y-1.0)*0.707);
-    float rim = 1.0-smoothstep(0.0,0.075,edge);
-    float internal = pow(max(0.0,sin((a+b)*12.0+dot(l,fn)*4.0)),5.0);
-    vec3 tint = mix(base,vec3(0.87,0.94,1.0),diamond);
-    vec3 spectrum = 0.5+0.5*cos(6.28318*(depth+vec3(0.0,0.33,0.67)));
-    vec3 c = tint*(0.12+0.82*ndl*depth*ubuf.lightPower)
-           + tint*internal*0.27
-           + vec3(shine*0.86*ubuf.lightPower)
-           + rim*0.11*mix(tint,vec3(1),0.45);
-    c += spectrum*diamond*(shine*0.55+internal*0.11)*ubuf.lightPower;
+    // One elongated cut gemstone: a single table and continuous bevels.
+    // Work in physical panel units so the narrow panel is not tiled.
+    float unit = max(1.0,min(size.x,size.y));
+    vec2 p = (uv-0.5)*size/unit;
+    vec2 halfSize = size/(2.0*unit);
+    vec2 dist = halfSize-abs(p);
+    float bevel = mix(0.13,0.23,ubuf.curvature);
+    float edgeDist = min(dist.x,dist.y);
+    float face = smoothstep(0.0,bevel,edgeDist);
+    float sx = sign(p.x), sy = sign(p.y);
+    // Four polished bevels, joined continuously at the corners.
+    float wx = 1.0-smoothstep(bevel-0.007,bevel+0.007,dist.x);
+    float wy = 1.0-smoothstep(bevel-0.007,bevel+0.007,dist.y);
+    vec3 fn = normalize(vec3(sx*wx*0.88,sy*wy*0.88,
+                            1.0-0.44*max(wx,wy))
+                        + vec3(n.x*0.12,0.0,0.0));
+    vec3 view = vec3(0,0,1);
+    float ior = mix(1.58,2.42,diamond);
+    vec3 ray = refract(-view,fn,1.0/ior);
+    vec2 offset = ray.xy*0.20;
+    // Broad internal reflections through the same body, not independent chips.
+    vec2 inside = uv+offset*unit/size;
+    float broad = fbm(inside*vec2(2.4,4.0)+vec2(3.0,7.0));
+    float sweep = exp(-pow((inside.x-0.30-0.19*sin(inside.y*3.1)
+                           -0.15*(ubuf.lightX-0.5))*4.8,2.0));
+    float back = exp(-pow((inside.x-0.76+0.13*inside.y)*7.0,2.0));
+    float thickness = mix(0.32,1.36,face)+0.22*broad;
+    vec3 absorption = -log(clamp(base,vec3(0.025),vec3(0.98)));
+    vec3 transmission = exp(-absorption*thickness);
+    float internal = 0.30+0.58*sweep+0.25*back+0.26*broad;
+    vec3 c = transmission*internal*(0.48+0.52*ubuf.lightPower);
+    // Fine, sparse inclusions suspended inside the colored stone.
+    vec2 ip = inside*vec2(5.5,9.0);
+    float cloud = fbm(ip+vec2(fbm(ip*0.6),fbm(ip*0.6+21.0))*1.6);
+    float inclusion = smoothstep(0.61,0.83,cloud)
+                      *ubuf.chaos*min(ubuf.grainStrength,1.5)*(1.0-diamond);
+    c *= 1.0-0.22*inclusion;
+    c += transmission*inclusion*0.075;
+    // Fresnel reflection of a broad virtual studio light.
+    float f0 = pow((ior-1.0)/(ior+1.0),2.0);
+    float fresnel = f0+(1.0-f0)*pow(1.0-max(dot(fn,view),0.0),5.0);
+    vec3 h = normalize(l+view);
+    float polish = pow(max(dot(fn,h),0.0),mix(100.0,12.0,ubuf.roughness));
+    float ribbon = exp(-pow((uv.x-ubuf.lightX+0.13*(uv.y-ubuf.lightY))*6.0,2.0));
+    c += vec3(0.88,0.96,1.0)*fresnel*(0.08+0.40*ribbon)*ubuf.lightPower;
+    c += vec3(0.90,0.97,1.0)*polish*mix(0.13,0.53,max(wx,wy))*ubuf.lightPower;
+    // Thin polished perimeter and a single table/bevel junction.
+    float junction = 1.0-smoothstep(0.0015,0.007,abs(edgeDist-bevel));
+    float rim = 1.0-smoothstep(0.002,0.020,edgeDist);
+    c += mix(transmission,vec3(1),0.38)*(0.10*junction+0.24*rim)*ubuf.lightPower;
+    // A restrained spectral fringe for the diamond version only.
+    vec3 spectrum = 0.5+0.5*cos(6.28318*(uv.y*0.85+uv.x*0.45
+                    +ubuf.lightX*0.25+vec3(0.0,0.33,0.67)));
+    c += spectrum*diamond*(junction*0.14+polish*max(wx,wy)*0.28)*ubuf.lightPower;
     return c;
 }
 vec3 amber(vec2 uv, vec2 size, vec3 l, vec3 n) {
