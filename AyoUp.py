@@ -34,6 +34,9 @@ def main():
     ThemeSelectorLogic.apply(app)
     SettingsLogic.setup_qt_translations(app)
 
+    from gui.up_silver_orbit_ui import install_silver_orbit
+    install_silver_orbit(app)
+
     window = MainUI()
     window.show()
     sys.exit(app.exec())
