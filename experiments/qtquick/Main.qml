@@ -14,11 +14,15 @@ ApplicationWindow {
     color: "#171b20"
     property real pointerX: 0.4
     property real pointerY: 0.4
-    property color metal: ["#aaaeb2", "#525963", "#aa7558"][material.currentIndex]
+    property color metal: ["#aaaeb2", "#525963", "#aa7558", "#d9af49",
+                           "#d2d7de", "#078b4d", "#e0e9f4", "#bc1246",
+                           "#cb8016", "#b0a078", "#b3cbd2"][material.currentIndex]
+    property real materialMode: [0,0,0,0,0,1,2,1,3,4,5][material.currentIndex]
 
     component MaterialSample: MaterialPanel {
         shaderUrl: win.shaderUrl
         materialColor: win.metal
+        materialMode: win.materialMode
         grainStrength: grain.value
         chaos: disorder.value
         curvature: curve.value
@@ -68,7 +72,7 @@ ApplicationWindow {
             Layout.fillHeight: true
             spacing: 12
             Label { text: "AYO / MATERIAL LAB"; color: "#a5b6c4"; font.letterSpacing: 2 }
-            Label { text: "Szczotkowany metal"; color: "#f0f3f6"; font.pixelSize: 26 }
+            Label { text: material.currentText; color: "#f0f3f6"; font.pixelSize: 26 }
             Label { text: "Shader proceduralny • bez tekstury PNG"; color: "#aab5bf" }
             Rectangle {
                 Layout.fillWidth: true
@@ -130,13 +134,15 @@ ApplicationWindow {
                     ComboBox {
                         id: material
                         Layout.fillWidth: true
-                        model: ["Aluminium", "Ciemny tytan", "Miedź"]
+                        model: ["Aluminium", "Ciemny tytan", "Miedź", "Szczotkowane złoto",
+                                "Szczotkowane srebro", "Szmaragd", "Diament", "Rubin",
+                                "Bursztyn", "Sznury lniane", "Matowe mrożone szkło"]
                     }
-                    Param { id: grain; label: "Intensywność rys"; to: 2; value: 1.0 }
-                    Param { id: disorder; label: "Chaos faktury"; value: 0.65 }
+                    Param { id: grain; label: "Intensywność faktury"; to: 2; value: 1.0 }
+                    Param { id: disorder; label: "Chaos / skala faktury"; value: 0.65 }
                     Param { id: curve; label: "Wypukłość"; value: 0.82 }
                     Param { id: rough; label: "Szorstkość refleksu"; value: 0.36 }
-                    Param { id: aniso; label: "Anizotropia"; value: 0.75 }
+                    Param { id: aniso; label: "Anizotropia (metale)"; value: 0.75 }
                     Param { id: power; label: "Natężenie światła"; to: 1.5; value: 1.0 }
                     CheckBox { id: follow; text: "Światło podąża za kursorem"; palette.windowText: "#e5e9ef"; palette.text: "#e5e9ef" }
                     Param { id: lightXSlider; label: "Pozycja światła X"; value: 0.40; enabledSlider: !follow.checked }
