@@ -39,8 +39,16 @@ class ImageUpscaleUI(QFrame):
     files_requested = Signal(list)
     run_requested = Signal(int, str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, backend=None, translate=None, settings=None,
+                 file_picker=None, directory_picker=None):
         super().__init__(parent)
+        self.backend = backend or ImageUpscaleLogic
+        self._settings = settings or SettingsLogic
+        self._tr = translate or self._settings.tr
+        self._select_files = file_picker or select_files
+        self._select_directory = directory_picker or select_directory
+        self._busy = False
+        self._ready = False
         self.setObjectName('leftPanel')
         self.setFixedWidth(200)
         shadow = QGraphicsDropShadowEffect(self)
@@ -62,34 +70,48 @@ class ImageUpscaleUI(QFrame):
         self.btn_output = QPushButton(); self.btn_output.setObjectName('runButton'); self.btn_output.setMinimumHeight(60); self.btn_output.clicked.connect(self._choose_output)
         self.status_label = QLabel(); self.status_label.setWordWrap(True); self.status_label.setProperty('secondary', True); self.status_label.hide()
         self.label_upscaler = QLabel()
-        self.combo_upscaler = QComboBox(); self.combo_upscaler.currentTextChanged.connect(ImageUpscaleLogic.set_active_model)
+        self.combo_upscaler = QComboBox(); self.combo_upscaler.currentTextChanged.connect(self.backend.set_active_model)
         self.btn_add_model = QPushButton('+'); self.btn_add_model.setFixedSize(35, 35); self.btn_add_model.clicked.connect(self._install_model)
         model_layout = QHBoxLayout(); model_layout.addWidget(self.combo_upscaler); model_layout.addWidget(self.btn_add_model)
         layout.addWidget(self.btn_open); layout.addWidget(self.btn_output); layout.addWidget(self.status_label); layout.addWidget(self.label_upscaler); layout.addLayout(model_layout); layout.addStretch(1)
-        self.scale_ui = ImageUpscaleScaleUI(layout)
+        self.scale_ui = ImageUpscaleScaleUI(layout, translate=self._tr)
         self.btn_run = ImageUpscaleProgressUI(); self.btn_run.setObjectName('runButton'); self.btn_run.setMinimumHeight(80); self.btn_run.clicked.connect(self._run); self.btn_run.setEnabled(False)
         self.btn_run.setProperty('orbitWhenDisabled', True)
         self.btn_run.setMouseTracking(True)
         self.btn_run.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setMouseTracking(True)
         layout.addWidget(self.btn_run)
-        self.output_dir = SettingsLogic.get_output_dir()
+        self.output_dir = self._settings.get_output_dir()
         self.retranslate_ui()
         QTimer.singleShot(0, self.refresh_models)
 
     def refresh_models(self):
-        names = ImageUpscaleLogic.get_model_names()
-        current = ImageUpscaleLogic.get_active_model_name()
+        names = self.backend.get_model_names()
+        current = self.backend.get_active_model_name()
         self.combo_upscaler.blockSignals(True)
         self.combo_upscaler.clear(); self.combo_upscaler.addItems(names)
         if current in names:
             self.combo_upscaler.setCurrentText(current)
         self.combo_upscaler.blockSignals(False)
-        self.combo_upscaler.setEnabled(bool(names))
-        self.show_status('' if names else SettingsLogic.tr('no_model'))
+        self.combo_upscaler.setEnabled(bool(names) and not self._busy)
+        self.show_status('' if names else self._tr('no_model'))
 
     def set_ready_state(self, enabled: bool):
-        self.btn_run.setEnabled(enabled)
+        self._ready = bool(enabled)
+        self.btn_run.setEnabled(self._ready and not self._busy)
+
+    def set_busy(self, busy):
+        self._busy = bool(busy)
+        for control in (self.btn_open, self.btn_output, self.btn_add_model, self.scale_ui.slider):
+            control.setEnabled(not busy)
+        self.combo_upscaler.setEnabled(not busy and self.combo_upscaler.count() > 0)
+        self.btn_run.setEnabled(self._ready and not busy)
+
+    def set_progress(self, current, total):
+        self.btn_run.set_progress(current, total)
+
+    def reset_progress(self):
+        self.btn_run.reset_progress()
 
     def show_status(self, message: str):
         self.status_label.setText(message)
@@ -108,36 +130,40 @@ class ImageUpscaleUI(QFrame):
         QTimer.singleShot(0, lambda: self._request_files(is_folder))
 
     def _request_files(self, is_folder):
-        tr = SettingsLogic.tr
+        if self._busy:
+            return
+        tr = self._tr
         if is_folder:
-            path = select_directory(self, tr('open_folder'))
+            path = self._select_directory(self, tr('open_folder'))
             if path:
                 self.files_requested.emit([path])
             return
-        paths = select_files(self, tr('open_files'), f"{tr('filter_images')} (*.png *.jpg *.jpeg *.webp)", multiple=True)
+        paths = self._select_files(self, tr('open_files'), f"{tr('filter_images')} (*.png *.jpg *.jpeg *.webp)", multiple=True)
         if paths:
             self.files_requested.emit(paths)
 
     def _choose_output(self):
-        path = select_directory(self, SettingsLogic.tr('select_output'))
+        path = self._select_directory(self, self._tr('select_output'))
         if path:
             self.output_dir = path
-            SettingsLogic.set_output_dir(path)
+            self._settings.set_output_dir(path)
 
     def _run(self):
+        if self._busy:
+            return
         if not self.output_dir:
             self._choose_output()
         if self.output_dir:
             self.run_requested.emit(self.scale_ui.get(), self.output_dir)
 
     def _install_model(self):
-        tr = SettingsLogic.tr
-        paths = select_files(self, tr('select_model_dir'), f"{tr('filter_zip')} (*.zip);;{tr('filter_all_files')} (*)")
+        tr = self._tr
+        paths = self._select_files(self, tr('select_model_dir'), f"{tr('filter_zip')} (*.zip);;{tr('filter_all_files')} (*)")
         path = paths[0] if paths else ''
         if not path:
             return
         try:
-            model_name = ImageUpscaleLogic.install_model(Path(path))
+            model_name = self.backend.install_model(Path(path))
         except Exception as exc:
             QMessageBox.critical(self, tr('error'), f"{tr('model_error')}:\n{exc}")
             return
@@ -145,7 +171,7 @@ class ImageUpscaleUI(QFrame):
         QMessageBox.information(self, tr('app_title'), tr('model_success'))
 
     def retranslate_ui(self):
-        tr = SettingsLogic.tr
+        tr = self._tr
         self.btn_open.setPlaceholderText(tr('qt_open'))
         file_label = tr('source_file')
         folder_label = tr('source_folder')
