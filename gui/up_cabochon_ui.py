@@ -71,6 +71,14 @@ class CabochonOptionUI(QPushButton):
         self.update()
         super().mouseMoveEvent(event)
 
+    def orbit_outline(self):
+        scale = self._scale
+        t = self._progress
+        r = (28.1 + 5.0*t - (1.0 if self.isDown() else 0.0))*scale
+        x = self.width()/2
+        y = self.height()/2 - t*1.7*scale
+        return QRectF(x-r, y-r, 2*r, 2*r)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         try:
