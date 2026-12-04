@@ -1,8 +1,8 @@
 """Themed Qt file picker navigation icons (independent of desktop icon theme)."""
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QFileDialog, QToolButton
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QSizePolicy, QToolButton, QWidget
 
 from core.up_theme_selector_logic import ThemeSelectorLogic
 
@@ -53,6 +53,109 @@ def _navigation_icon(shape, normal, active, selected, disabled):
     return icon
 
 
+class FileDialogTitleBar(QWidget):
+    """Client-side title bar; compositor handles movement where supported."""
+
+    def __init__(self, dialog, theme, normal, active, selected, disabled):
+        super().__init__(dialog)
+        self._dialog = dialog
+        self._drag_offset = None
+        self.setObjectName("ayoFileTitleBar")
+        self.setFixedHeight(42)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            f"QWidget#ayoFileTitleBar {{ background: {theme['bg_main']};"
+            f" border: none; border-bottom: 1px solid {theme['border']}; }}"
+        )
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(10, 4, 8, 4)
+        layout.setSpacing(8)
+        emblem = QLabel(self)
+        emblem.setFixedSize(30, 30)
+        emblem.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        emblem.setPixmap(_navigation_icon(
+            '<path d="M3 7V5h6l2 2h10v13H3z"/>',
+            normal, active, selected, disabled,
+        ).pixmap(QSize(20, 20)))
+        emblem.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout.addWidget(emblem)
+        self.title = QLabel(dialog.windowTitle(), self)
+        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.title.setStyleSheet(
+            f"color: {theme['title']}; font-size: 13px; font-weight: 600;"
+            " background: transparent; border: none;"
+        )
+        self.title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        dialog.windowTitleChanged.connect(self.title.setText)
+        layout.addWidget(self.title, 1)
+        close = QToolButton(self)
+        close.setFixedSize(30, 30)
+        close.setIconSize(QSize(20, 20))
+        close.setIcon(_navigation_icon(
+            '<path d="m6 6 12 12M18 6 6 18"/>',
+            normal, active, selected, disabled,
+        ))
+        from core.up_settings_logic import SettingsLogic
+        close.setToolTip(SettingsLogic.tr('qt_cancel'))
+        close.setAccessibleName(SettingsLogic.tr('qt_cancel'))
+        close.setCursor(Qt.CursorShape.PointingHandCursor)
+        close.setStyleSheet(
+            "QToolButton { background: transparent; border: 1px solid transparent;"
+            " border-radius: 6px; padding: 3px; }"
+            f"QToolButton:hover {{ background: {theme['danger_hover']};"
+            f" border: 1px solid {theme['danger']}; }}"
+        )
+        close.clicked.connect(dialog.reject)
+        layout.addWidget(close)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            handle = self._dialog.windowHandle()
+            if handle is not None and handle.startSystemMove():
+                event.accept()
+                return
+            # Wayland does not allow positioning top-level windows manually.
+            # Only use a manual fallback on platforms where QWidget.move works.
+            if not QGuiApplication.platformName().lower().startswith("wayland"):
+                self._drag_offset = (
+                    event.globalPosition().toPoint()
+                    - self._dialog.frameGeometry().topLeft()
+                )
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_offset is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self._dialog.move(event.globalPosition().toPoint() - self._drag_offset)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag_offset = None
+        super().mouseReleaseEvent(event)
+
+
+def _install_title_bar(dialog, theme, normal, active, selected, disabled):
+    layout = dialog.layout()
+    if layout is None:
+        return
+    dialog.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+    dialog.setObjectName("ayoFileDialog")
+    dialog.setStyleSheet(
+        f"QFileDialog#ayoFileDialog {{ background: {theme['bg_main']};"
+        f" border: 1px solid {theme['border']}; }}"
+    )
+    # A layout menu bar reserves a full-width strip without changing the
+    # QFileDialog's internal grid or replacing its file selection machinery.
+    layout.setMenuBar(FileDialogTitleBar(
+        dialog, theme, normal, active, selected, disabled,
+    ))
+    dialog.setSizeGripEnabled(True)
+
+
 def create_file_dialog(parent, title, mode, filters=""):
     dialog = QFileDialog(parent)
     dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
@@ -96,6 +199,7 @@ def create_file_dialog(parent, title, mode, filters=""):
             f" border: 1px solid {theme['accent']}; }}"
             "QToolButton:disabled { background: transparent; }"
         )
+    _install_title_bar(dialog, theme, normal, active, selected, disabled)
     return dialog
 
 
