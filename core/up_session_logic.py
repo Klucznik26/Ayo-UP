@@ -24,7 +24,8 @@ class UpSessionLogic:
     def load_paths(self, paths: list[str]) -> list[str]:
         valid_files = ImageUpscaleLogic.filter_valid_images(paths)
         if valid_files:
-            self.input_files = valid_files
+            self.input_files = sorted(valid_files, key=lambda path: (
+                os.path.basename(path).casefold(), path.casefold(), path))
             self.output_files = {}
             self.current_index = 0
             self.sort_index = 0
