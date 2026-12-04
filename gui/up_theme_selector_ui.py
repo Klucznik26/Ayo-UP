@@ -4,6 +4,7 @@ from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtWidgets import QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from core.up_theme_selector_preview_logic import THEME_COLORS
 from core.up_settings_logic import SettingsLogic
 from gui.up_theme_selector_widgets import ThemeSelectorOptionUI
 
@@ -22,10 +23,12 @@ class ThemeSelectorUI(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.main_container = QWidget(self)
+        self.main_container.setObjectName('themeSelectorRoot')
         layout.addWidget(self.main_container)
         container_layout = QVBoxLayout(self.main_container)
         container_layout.setContentsMargins(5, 5, 5, 5)
         self.glass_panel = QFrame(self.main_container)
+        self.glass_panel.setObjectName('themeSelectorPanel')
         container_layout.addWidget(self.glass_panel)
         glass_layout = QVBoxLayout(self.glass_panel)
         glass_layout.setContentsMargins(6, 6, 6, 6)
@@ -46,7 +49,7 @@ class ThemeSelectorUI(QDialog):
 
         self.info_label = QLabel(' ')
         self.info_label.setAlignment(Qt.AlignCenter)
-        self.info_label.setFixedHeight(32)
+        self.info_label.setFixedHeight(57)
         glass_layout.addWidget(self.info_label)
         self._build_theme_grid(glass_layout)
 
@@ -75,7 +78,7 @@ class ThemeSelectorUI(QDialog):
             ('arctic', SettingsLogic.tr('theme_arctic'), 't_arctic.png'),
             ('system', SettingsLogic.tr('theme_system'), 't_system.png'),
         ]
-        glow = {'dark': '#818CF8', 'light': '#FBBF24', 'creative': '#F43F5E', 'relax': '#34D399', 'arctic': '#22D3EE', 'system': '#94A3B8'}
+        glow = {'dark': '#818CF8', 'light': '#FBBF24', 'creative': '#FF8A3D', 'relax': '#7ED957', 'arctic': '#04E38A', 'system': '#035C3E'}
         assets_dir = os.path.join(os.path.dirname(__file__), '..', 'assets', 'themes_logo')
         fallback = os.path.join(os.path.dirname(__file__), '..', 'assets', 'AyoUP.png')
         grid_widget = QWidget()
@@ -121,19 +124,42 @@ class ThemeSelectorUI(QDialog):
         self.accept()
 
     def apply_preview_theme(self):
-        colors = {
-            'dark': {'bg': 'rgba(10, 25, 20, 0.75)', 'text': '#FFFFFF', 'glow': '#04E38A'},
-            'light': {'bg': 'rgba(230, 245, 240, 0.75)', 'text': '#1A1A1A', 'glow': '#00A86B'},
-            'creative': {'bg': 'rgba(30, 45, 40, 0.75)', 'text': '#FFFFFF', 'glow': '#FF2E63'},
-            'relax': {'bg': 'rgba(15, 35, 25, 0.75)', 'text': '#FFFFFF', 'glow': '#81C784'},
-            'arctic': {'bg': 'rgba(10, 30, 35, 0.75)', 'text': '#FFFFFF', 'glow': '#00E5FF'},
-            'system': {'bg': 'rgba(10, 25, 20, 0.75)', 'text': '#FFFFFF', 'glow': '#04E38A'},
-        }
-        data = colors.get(self.preview_theme, colors['dark'])
+        data = THEME_COLORS.get(self.preview_theme, THEME_COLORS['dark'])
         self.info_label.setText(' ')
-        self.glass_panel.setStyleSheet(f"QFrame {{ background: {data['bg']}; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); }}")
+        self.main_container.setStyleSheet(
+            "#themeSelectorRoot {"
+            f"background-color: {data['window_bg']};"
+            "border-radius: 26px;"
+            "}"
+        )
+        self.glass_panel.setStyleSheet(
+            "#themeSelectorPanel {"
+            f"background-color: {data['panel_bg']};"
+            "border-radius: 20px;"
+            f"border: 1px solid {data['border']};"
+            "}"
+        )
         self.title_label.setStyleSheet(f"color: {data['text']}; background: transparent; border: none;")
-        self.btn_close.setStyleSheet(f"QPushButton {{ color: {data['text']}; }}")
+        self.info_label.setStyleSheet(
+            "font-size: 18px; font-weight: normal; "
+            f"color: {data['text']}; "
+            "padding: 10px 14px; "
+            "border-radius: 12px; "
+            "background-color: transparent; "
+            "border: none;"
+        )
+        self.btn_close.setStyleSheet(
+            "QPushButton {"
+            f"color: {data['text']};"
+            "background: transparent;"
+            "border: none;"
+            "border-radius: 10px;"
+            "font-size: 16px;"
+            "}"
+            "QPushButton:hover {"
+            f"background: {data['close_hover']};"
+            "}"
+        )
         shadow = QGraphicsDropShadowEffect()
         shadow.setBlurRadius(30)
         shadow.setOffset(0, 5)
@@ -158,6 +184,45 @@ class ThemeSelectorUI(QDialog):
 
     def on_hover(self, theme_name, _code):
         self.info_label.setText(theme_name)
+        self._apply_hover_theme(_code)
 
     def on_leave(self):
+        self.apply_preview_theme()
         self.info_label.setText(' ')
+
+    def _apply_hover_theme(self, theme_code):
+        data = THEME_COLORS.get(theme_code, THEME_COLORS['dark'])
+        self.main_container.setStyleSheet(
+            "#themeSelectorRoot {"
+            f"background-color: {data['window_bg']};"
+            "border-radius: 26px;"
+            "}"
+        )
+        self.glass_panel.setStyleSheet(
+            "#themeSelectorPanel {"
+            f"background-color: {data['panel_bg']};"
+            "border-radius: 20px;"
+            f"border: 1px solid {data['border']};"
+            "}"
+        )
+        self.title_label.setStyleSheet(f"color: {data['text']}; background: transparent; border: none;")
+        self.info_label.setStyleSheet(
+            "font-size: 18px; font-weight: normal; "
+            f"color: {data['text']}; "
+            "padding: 10px 14px; "
+            "border-radius: 12px; "
+            "background-color: transparent; "
+            "border: none;"
+        )
+        self.btn_close.setStyleSheet(
+            "QPushButton {"
+            f"color: {data['text']};"
+            "background: transparent;"
+            "border: none;"
+            "border-radius: 10px;"
+            "font-size: 16px;"
+            "}"
+            "QPushButton:hover {"
+            f"background: {data['close_hover']};"
+            "}"
+        )

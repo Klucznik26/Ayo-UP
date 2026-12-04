@@ -1,5 +1,6 @@
 import os
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QColor, QPixmap, Qt
 from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QLabel, QListWidget, QSizePolicy, QVBoxLayout
 
@@ -17,25 +18,25 @@ class PreviewUI(QFrame):
         shadow.setBlurRadius(30); shadow.setOffset(0, 6); shadow.setColor(QColor(0, 0, 0, 60))
         self.setGraphicsEffect(shadow)
         layout = QVBoxLayout(self); layout.setContentsMargins(10, 10, 10, 10); layout.setSpacing(10)
-        glass = 'QFrame { background-color: rgba(150,150,150,0.1); border-radius: 12px; border: 1px solid rgba(150,150,150,0.15); }'
-        self.top_glass = QFrame(); self.top_glass.setStyleSheet(glass)
-        self.mid_glass = QFrame(); self.mid_glass.setStyleSheet(glass)
-        self.bottom_glass = QFrame(); self.bottom_glass.setStyleSheet(glass)
+        self.top_glass = QFrame(); self.top_glass.setObjectName('glassPanel')
+        self.mid_glass = QFrame(); self.mid_glass.setObjectName('glassPanel')
+        self.bottom_glass = QFrame(); self.bottom_glass.setObjectName('glassPanel')
         self.fan_ui = PreviewFanUI(); self.fan_ui.hide()
         fan_policy = QSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding); fan_policy.setRetainSizeWhenHidden(True); self.fan_ui.setSizePolicy(fan_policy)
-        self.out_name = QLabel(); self.out_name.setProperty('secondary', True); self.out_name.hide()
-        self.file_list = QListWidget(); self.file_list.setStyleSheet('QListWidget { background: transparent; border: none; outline: none; } QListWidget::item { padding: 4px 8px; border-radius: 6px; }')
-        self.logo_label = QLabel(); self.logo_label.setAlignment(Qt.AlignCenter); self._load_logo()
+        self.out_name = QLabel(); self.out_name.setObjectName('fileCountLabel'); self.out_name.setAlignment(Qt.AlignCenter); self.out_name.hide()
+        self.file_list = QListWidget(); self.file_list.setObjectName('fileList')
+        self.logo_label = QLabel(); self.logo_label.setAlignment(Qt.AlignCenter)
         top_layout = QVBoxLayout(self.top_glass); top_layout.addWidget(self.fan_ui); top_layout.addWidget(self.out_name, 0, Qt.AlignCenter)
         mid_layout = QVBoxLayout(self.mid_glass); mid_layout.addWidget(self.file_list)
         bottom_layout = QVBoxLayout(self.bottom_glass); bottom_layout.addWidget(self.logo_label, 0, Qt.AlignCenter)
         layout.addWidget(self.top_glass, 1); layout.addWidget(self.mid_glass, 2); layout.addWidget(self.bottom_glass, 1)
+        QTimer.singleShot(0, self._load_logo)
 
     def _load_logo(self):
         logo_path = os.path.join(os.path.dirname(__file__), '..', 'assets', 'AyoUP.png')
         pixmap = QPixmap(logo_path)
         if not pixmap.isNull():
-            self.logo_label.setPixmap(pixmap.scaled(120, 120, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.logo_label.setPixmap(pixmap.scaled(150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
 
     def update_files(self, paths: list[str]):
         self.file_list.clear()

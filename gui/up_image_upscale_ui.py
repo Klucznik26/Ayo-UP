@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QComboBox, QFileDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QVBoxLayout
 
@@ -32,7 +32,7 @@ class ImageUpscaleUI(QFrame):
         self.act_files.triggered.connect(lambda: self._request_files(False))
         self.act_folder.triggered.connect(lambda: self._request_files(True))
         self.btn_open.setMenu(self.open_menu)
-        self.btn_output = QPushButton(); self.btn_output.setMinimumHeight(60); self.btn_output.clicked.connect(self._choose_output)
+        self.btn_output = QPushButton(); self.btn_output.setObjectName('runButton'); self.btn_output.setMinimumHeight(60); self.btn_output.clicked.connect(self._choose_output)
         self.status_label = QLabel(); self.status_label.setWordWrap(True); self.status_label.setProperty('secondary', True); self.status_label.hide()
         self.label_upscaler = QLabel()
         self.combo_upscaler = QComboBox(); self.combo_upscaler.currentTextChanged.connect(ImageUpscaleLogic.set_active_model)
@@ -43,8 +43,8 @@ class ImageUpscaleUI(QFrame):
         self.btn_run = ImageUpscaleProgressUI(); self.btn_run.setObjectName('runButton'); self.btn_run.setMinimumHeight(80); self.btn_run.clicked.connect(self._run); self.btn_run.setEnabled(False)
         layout.addWidget(self.btn_run)
         self.output_dir = SettingsLogic.get_output_dir()
-        self.refresh_models()
         self.retranslate_ui()
+        QTimer.singleShot(0, self.refresh_models)
 
     def refresh_models(self):
         names = ImageUpscaleLogic.get_model_names()

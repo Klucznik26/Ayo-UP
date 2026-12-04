@@ -1,6 +1,8 @@
-from PySide6.QtCore import QRect, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import QGraphicsDropShadowEffect, QPushButton
+
+from core.up_icon_crop_logic import crop_alpha_pixmap
 
 
 class ThemeSelectorOptionUI(QPushButton):
@@ -16,8 +18,12 @@ class ThemeSelectorOptionUI(QPushButton):
         normal_target = 195 if is_top else 171
         hover_target = 205 if is_top else 180
         original = QPixmap(icon_path)
-        self.pix_normal = self._crop(original.scaled(normal_target, normal_target, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        self.pix_hover = self._crop(original.scaled(hover_target, hover_target, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.pix_normal = crop_alpha_pixmap(
+            original.scaled(normal_target, normal_target, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        )
+        self.pix_hover = crop_alpha_pixmap(
+            original.scaled(hover_target, hover_target, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        )
         self.setFixedSize(self.pix_hover.width(), self.pix_hover.height())
         self.setFlat(True)
         self.setStyleSheet('background: transparent; border: none;')
@@ -27,21 +33,6 @@ class ThemeSelectorOptionUI(QPushButton):
         self.shadow.setOffset(0, 0)
         self._apply_shadow(glow_color, 50, 12)
         self.setGraphicsEffect(self.shadow)
-
-    def _crop(self, pixmap):
-        if pixmap.isNull():
-            return pixmap
-        image = pixmap.toImage().convertToFormat(QImage.Format_ARGB32)
-        w, h = image.width(), image.height()
-        min_x, min_y, max_x, max_y = w, h, -1, -1
-        for y in range(h):
-            for x in range(w):
-                if (image.pixel(x, y) >> 24) & 0xFF > 5:
-                    min_x, max_x = min(min_x, x), max(max_x, x)
-                    min_y, max_y = min(min_y, y), max(max_y, y)
-        if min_x <= max_x and min_y <= max_y:
-            return pixmap.copy(QRect(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1))
-        return pixmap
 
     def _apply_shadow(self, glow_color, alpha, blur):
         color = QColor(glow_color)
@@ -57,11 +48,13 @@ class ThemeSelectorOptionUI(QPushButton):
     def enterEvent(self, event):
         self._hovered = True
         self.raise_()
+        self.update()
         self.hovered.emit(self.theme_name, self.code)
         super().enterEvent(event)
 
     def leaveEvent(self, event):
         self._hovered = False
+        self.update()
         self.left.emit()
         super().leaveEvent(event)
 

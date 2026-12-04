@@ -1,4 +1,5 @@
 from pathlib import Path
+from pathlib import PurePosixPath
 import shutil
 import zipfile
 
@@ -11,10 +12,21 @@ KNOWN_ENGINE_NAMES = {
     'realesrgan-ncnn-vulkan',
     'realcugan-ncnn-vulkan',
 }
+_MODEL_DIRS_CACHE = None
+_MODEL_DIRS_STAMP = None
 
 
 def ensure_model_dirs() -> None:
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _get_models_stamp() -> tuple[tuple[str, int], ...]:
+    ensure_model_dirs()
+    return tuple(
+        (path.name, int(path.stat().st_mtime_ns))
+        for path in sorted(MODELS_DIR.iterdir())
+        if path.is_dir()
+    )
 
 
 def find_engine_binary(model_dir: Path) -> Path | None:
@@ -36,8 +48,14 @@ def is_runnable_model(model_dir: Path) -> bool:
 
 
 def get_model_directories() -> list[Path]:
-    ensure_model_dirs()
-    return [path for path in sorted(MODELS_DIR.iterdir()) if path.is_dir() and is_runnable_model(path)]
+    global _MODEL_DIRS_CACHE, _MODEL_DIRS_STAMP
+    stamp = _get_models_stamp()
+    if _MODEL_DIRS_CACHE is not None and stamp == _MODEL_DIRS_STAMP:
+        return list(_MODEL_DIRS_CACHE)
+    model_dirs = [path for path in sorted(MODELS_DIR.iterdir()) if path.is_dir() and is_runnable_model(path)]
+    _MODEL_DIRS_CACHE = model_dirs
+    _MODEL_DIRS_STAMP = stamp
+    return list(model_dirs)
 
 
 def get_model_names() -> list[str]:
@@ -78,7 +96,17 @@ def get_active_model_config() -> tuple[str, Path, Path]:
     return active_name, engine_bin, model_dirs[0]
 
 
+def _validate_archive_members(archive: zipfile.ZipFile) -> None:
+    for member in archive.infolist():
+        parts = PurePosixPath(member.filename.replace('\\', '/')).parts
+        if not parts:
+            continue
+        if parts[0] == '/' or '..' in parts:
+            raise ValueError('The ZIP contains unsafe file paths.')
+
+
 def install_model_archive(zip_path: Path) -> str:
+    global _MODEL_DIRS_CACHE, _MODEL_DIRS_STAMP
     ensure_model_dirs()
     model_name = zip_path.stem
     target_dir = MODELS_DIR / model_name
@@ -87,7 +115,9 @@ def install_model_archive(zip_path: Path) -> str:
     target_dir.mkdir(parents=True, exist_ok=True)
     try:
         with zipfile.ZipFile(zip_path, 'r') as archive:
-            archive.extractall(target_dir)
+            _validate_archive_members(archive)
+            for member in archive.infolist():
+                archive.extract(member, target_dir)
     except Exception:
         shutil.rmtree(target_dir, ignore_errors=True)
         raise
@@ -96,5 +126,7 @@ def install_model_archive(zip_path: Path) -> str:
         raise ValueError(
             'The ZIP does not contain a runnable NCNN/Vulkan upscaler with an executable binary and model directory.'
         )
+    _MODEL_DIRS_CACHE = None
+    _MODEL_DIRS_STAMP = None
     set_active_model_name(model_name)
     return model_name
