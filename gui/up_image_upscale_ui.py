@@ -2,10 +2,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QFileDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListView, QMessageBox, QPushButton, QSizePolicy, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListView, QMessageBox, QPushButton, QSizePolicy, QVBoxLayout
 
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from core.up_settings_logic import SettingsLogic
+from gui.up_file_dialog_ui import select_directory, select_files
 from gui.up_image_upscale_scale_ui import ImageUpscaleScaleUI
 from gui.up_image_upscale_widgets import ImageUpscaleProgressUI
 
@@ -81,16 +82,16 @@ class ImageUpscaleUI(QFrame):
     def _request_files(self, is_folder):
         tr = SettingsLogic.tr
         if is_folder:
-            path = QFileDialog.getExistingDirectory(self, tr('open_folder'), '', options=QFileDialog.DontUseNativeDialog)
+            path = select_directory(self, tr('open_folder'))
             if path:
                 self.files_requested.emit([path])
             return
-        paths, _ = QFileDialog.getOpenFileNames(self, tr('open_files'), '', f"{tr('filter_images')} (*.png *.jpg *.jpeg *.webp)", options=QFileDialog.DontUseNativeDialog)
+        paths = select_files(self, tr('open_files'), f"{tr('filter_images')} (*.png *.jpg *.jpeg *.webp)", multiple=True)
         if paths:
             self.files_requested.emit(paths)
 
     def _choose_output(self):
-        path = QFileDialog.getExistingDirectory(self, SettingsLogic.tr('select_output'), '', options=QFileDialog.DontUseNativeDialog)
+        path = select_directory(self, SettingsLogic.tr('select_output'))
         if path:
             self.output_dir = path
             SettingsLogic.set_output_dir(path)
@@ -103,7 +104,8 @@ class ImageUpscaleUI(QFrame):
 
     def _install_model(self):
         tr = SettingsLogic.tr
-        path, _ = QFileDialog.getOpenFileName(self, tr('select_model_dir'), '', f"{tr('filter_zip')} (*.zip);;{tr('filter_all_files')} (*)", options=QFileDialog.DontUseNativeDialog)
+        paths = select_files(self, tr('select_model_dir'), f"{tr('filter_zip')} (*.zip);;{tr('filter_all_files')} (*)")
+        path = paths[0] if paths else ''
         if not path:
             return
         try:
