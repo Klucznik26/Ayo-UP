@@ -89,5 +89,9 @@
   "lang_cg": "Montenegrin",
   "lang_isv": "Interslavic",
   "lang_et": "Estonian",
-  "lang_el": "Greek"
+  "lang_el": "Greek",
+  "sort_name": "Name",
+  "sort_size": "Size",
+  "sort_modified": "Modified",
+  "sort_resolution": "Resolution"
 }
