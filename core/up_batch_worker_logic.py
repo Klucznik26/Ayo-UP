@@ -1,3 +1,5 @@
+from threading import Event
+
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
 from core.up_batch_logic import BatchLogic
@@ -37,17 +39,29 @@ class BatchThreadLogic(QThread):
     item_finished = Signal(int, int, str, str, str)
     batch_result = Signal(list)
 
-    def __init__(self, paths, output_dir, scale, parent=None):
+    def __init__(self, paths, output_dir, scale, parent=None, *, offset=0, total=None):
         super().__init__(parent)
         self._paths = list(paths)
         self._output_dir = output_dir
         self._scale = scale
+        self._offset = offset
+        self._total = total if total is not None else offset + len(paths)
+        self._stop = Event()
+
+    def request_stop(self):
+        self._stop.set()
+
+    @property
+    def stop_requested(self):
+        return self._stop.is_set()
 
     def run(self):
         try:
             errors = BatchLogic.run(
                 self._paths, self._output_dir, self._scale,
-                self.item_started.emit, self.item_finished.emit,
+                lambda i, n, p: self.item_started.emit(i + self._offset, self._total, p),
+                lambda i, n, p, out, err: self.item_finished.emit(i + self._offset, self._total, p, out, err),
+                should_stop=self._stop.is_set,
             )
         except Exception as exc:
             errors = [str(exc)]
