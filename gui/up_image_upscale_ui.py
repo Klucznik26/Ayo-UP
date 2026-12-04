@@ -1,14 +1,38 @@
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListView, QMessageBox, QPushButton, QSizePolicy, QVBoxLayout
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QComboBox, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QListView, QMessageBox, QPushButton, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter, QVBoxLayout
 
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from core.up_settings_logic import SettingsLogic
 from gui.up_file_dialog_ui import select_directory, select_files
 from gui.up_image_upscale_scale_ui import ImageUpscaleScaleUI
 from gui.up_image_upscale_widgets import ImageUpscaleProgressUI
+
+
+class OpenSourceSelector(QComboBox):
+    """Center the action prompt while retaining native combo interaction."""
+
+    def paintEvent(self, event):
+        if self.currentIndex() >= 0:
+            super().paintEvent(event)
+            return
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        painter = QStylePainter(self)
+        try:
+            painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, option)
+            # Equal margins keep the prompt centered in the entire control,
+            # independently of the width of the drop-down arrow.
+            rect = self.rect().adjusted(25, 0, -25, 0)
+            painter.drawItemText(
+                rect, Qt.AlignmentFlag.AlignCenter, option.palette,
+                self.isEnabled(), self.placeholderText(),
+                QPalette.ColorRole.ButtonText,
+            )
+        finally:
+            painter.end()
 
 
 class ImageUpscaleUI(QFrame):
@@ -26,7 +50,7 @@ class ImageUpscaleUI(QFrame):
         self.setGraphicsEffect(shadow)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 20, 15, 20)
-        self.btn_open = QComboBox(self)
+        self.btn_open = OpenSourceSelector(self)
         self.btn_open.setObjectName('openSourceSelector')
         self.btn_open.setMinimumHeight(60)
         self.btn_open.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
