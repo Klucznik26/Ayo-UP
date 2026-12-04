@@ -133,38 +133,30 @@ class SettingsUI(QFrame):
             self.btn_logo.setText('A')
             print(f"[DEBUG] Nie znaleziono logo: {logo_path}")
             
-        lang_path = os.path.normpath(os.path.join(current_dir, '..', 'assets', 'icons', 'languages.png'))
-        if os.path.exists(lang_path):
-            self.btn_lang.setText('')
-            pixmap = QPixmap(lang_path)
-            cropped_pixmap = crop_alpha_pixmap(pixmap)
-            self.btn_lang.setIcon(QIcon(cropped_pixmap))
-            self.btn_lang.setIconSize(QSize(32, 32))
-        else:
-            self.btn_lang.setText('🌐\uFE0E')
-            print(f"[DEBUG] Nie znaleziono ikony języka: {lang_path}")
-            
-        theme_path = os.path.normpath(os.path.join(current_dir, '..', 'assets', 'icons', 'settings.png'))
-        if os.path.exists(theme_path):
-            self.btn_theme.setText('')
-            pixmap = QPixmap(theme_path)
-            cropped_pixmap = crop_alpha_pixmap(pixmap)
-            self.btn_theme.setIcon(QIcon(cropped_pixmap))
-            self.btn_theme.setIconSize(QSize(32, 32))
-        else:
-            self.btn_theme.setText('⚙')
-            print(f"[DEBUG] Nie znaleziono ikony motywu: {theme_path}")
+        icons_dir = os.path.normpath(os.path.join(current_dir, '..', 'assets', 'icons'))
+        for button, stem, fallback in (
+            (self.btn_lang, 'languages', '🌐\uFE0E'),
+            (self.btn_theme, 'settings', '⚙'),
+            (self.btn_close, 'exit', '⏻'),
+        ):
+            svg_path = os.path.join(icons_dir, stem + '_outline.svg')
+            icon = QIcon(svg_path)
+            if os.path.isfile(svg_path) and not icon.pixmap(QSize(32, 32)).isNull():
+                button.setText('')
+                button.setIcon(icon)
+                button.setIconSize(QSize(32, 32))
+                continue
 
-        exit_path = os.path.normpath(os.path.join(current_dir, '..', 'assets', 'icons', 'exit.png'))
-        if os.path.exists(exit_path):
-            self.btn_close.setText('')
-            pixmap = QPixmap(exit_path)
-            cropped_pixmap = crop_alpha_pixmap(pixmap)
-            self.btn_close.setIcon(QIcon(cropped_pixmap))
-            self.btn_close.setIconSize(QSize(32, 32))
-        else:
-            self.btn_close.setText('⏻')
-            print(f"[DEBUG] Nie znaleziono ikony wyjścia: {exit_path}")
+            # Retain original PNG icons as a fallback if SVG loading fails.
+            png_path = os.path.join(icons_dir, stem + '.png')
+            pixmap = QPixmap(png_path)
+            if not pixmap.isNull():
+                button.setText('')
+                button.setIcon(QIcon(crop_alpha_pixmap(pixmap)))
+                button.setIconSize(QSize(32, 32))
+            else:
+                button.setText(fallback)
+                print(f"[DEBUG] Nie znaleziono ikony: {svg_path} / {png_path}")
 
     def _open_info(self):
         from gui.up_settings_info_ui import SettingsInfoUI
