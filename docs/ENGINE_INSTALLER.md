@@ -1,5 +1,37 @@
 # Official engine packages on Fedora / Linux x86-64
 
+## Graphical engine manager
+
+The existing + button next to the engine selector opens UpEngineManagerUI.
+It shares the AyoDialog title bar and uses the host theme and file picker.
+The reusable UpEngineManager service and its UI are exposed via ayoup_api.
+
+The catalog offers the four pinned official releases. Existing catalog
+packages can be verified without reinstalling. The ZIP option requires
+explicit trust confirmation: testing executes the included binary under
+the user's account, not in a security sandbox.
+
+New GUI installations are staged and checked before publication:
+- recognized executable and paired weights;
+- 64-bit Linux ELF architecture matching the host;
+- actual inference on a 64x64 image for every detected native scale;
+- successful exit and decodable output with the expected dimensions.
+
+A failed test leaves the candidate unpublished. The worker runs off the
+GUI thread; the dialog displays progress and error messages and cannot
+close until the finite task completes. Each inference has a 180-second
+timeout. The main engine selector is refreshed after closing the manager;
+the previously selected engine is preserved when still available.
+Existing packages are not removed after a failed verification.
+
+The manager currently uses the pinned catalog, not automatic discovery
+of newer releases or arbitrary URLs. The older CLI installer still uses
+structural checks only unless a verification callback is supplied.
+Polish and English are supported, other locales fall back to English.
+
+Tests: `python3 -m unittest discover -s tests -p test_engine_manager.py -v`.
+These mock inference; a real GPU and dialog test on Fedora is still required.
+
 Close AyoUP, then run from the project root:
 
 ```bash
