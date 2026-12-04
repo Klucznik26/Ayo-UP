@@ -102,6 +102,31 @@ class ThemeSelectorUI(QDialog):
             pyramid_layout.addLayout(row_layout)
         glass_layout.addWidget(grid_widget)
 
+        # Experimental palette has no dedicated theme-logo asset yet.
+        # Keep the six existing graphical choices and add a separate swatch.
+        emerald_name = ('Czerń i szmaragd'
+                        if SettingsLogic.get_language() == 'pl'
+                        else 'Black & Emerald')
+        self.emerald_button = QPushButton(emerald_name)
+        self.emerald_button.setCheckable(True)
+        self.emerald_button.setCursor(Qt.PointingHandCursor)
+        self.emerald_button.setMinimumHeight(36)
+        self.emerald_button.setStyleSheet(
+            "QPushButton { background: #0B1211; color: #04D9A0;"
+            " border: 1px solid #29443B; border-radius: 9px; padding: 8px 18px; }"
+            "QPushButton:hover { background: #20332E; border-color: #04D9A0; }"
+            "QPushButton:checked { background: #04D9A0; color: #08251E;"
+            " border: 2px solid #36EDBA; font-weight: bold; }"
+        )
+        self.emerald_button.clicked.connect(
+            lambda _checked=False: self.on_theme_clicked('emerald')
+        )
+        emerald_row = QHBoxLayout()
+        emerald_row.addStretch()
+        emerald_row.addWidget(self.emerald_button)
+        emerald_row.addStretch()
+        glass_layout.addLayout(emerald_row)
+
     def eventFilter(self, obj, event):
         if obj is self.btn_confirm and self.btn_confirm_shadow and event.type() in {QEvent.Enter, QEvent.Leave}:
             alpha = 110 if event.type() == QEvent.Enter else 60
@@ -118,6 +143,7 @@ class ThemeSelectorUI(QDialog):
     def _update_selected_button(self):
         for button in self.findChildren(ThemeSelectorOptionUI):
             button.set_selected(button.code == self.preview_theme)
+        self.emerald_button.setChecked(self.preview_theme == 'emerald')
 
     def confirm_theme(self):
         self.theme_selected.emit(self.preview_theme)
