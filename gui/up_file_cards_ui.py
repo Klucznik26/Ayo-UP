@@ -90,7 +90,8 @@ class FileCardDelegate(QStyledItemDelegate):
         outline = accent if selected else _mix(border, accent, .45) if hovered else border
         formats_dark = {"JPEG": "#E2B77E", "PNG": "#83D7BA", "WEBP": "#9BC5EE"}
         formats_light = {"JPEG": "#87521C", "PNG": "#216B4C", "WEBP": "#315F91"}
-        ink = (formats_light if is_light else formats_dark).get(fmt, text)
+        # QPen and QPainter require QColor, not a hexadecimal string.
+        ink = QColor((formats_light if is_light else formats_dark).get(fmt, text))
         rect = QRectF(option.rect).adjusted(3, 3, -3, -3)
         if rect.width() < 65:
             return
@@ -121,8 +122,16 @@ class FileCardDelegate(QStyledItemDelegate):
                 painter.setFont(self.view.font())
                 painter.setPen(text)
                 metrics = QFontMetrics(self.view.font())
-                fallback = metrics.elidedText(filename, Qt.TextElideMode.ElideMiddle,
-                                              max(0, int(rect.width()-18)))
+                tag_width = max(37, metrics.horizontalAdvance(fmt)+12)
+                tag = QRectF(rect.right()-8-tag_width, rect.top()+6, tag_width, 18)
+                painter.setPen(QPen(ink))
+                painter.setBrush(_mix(surface, ink, .08))
+                painter.drawRoundedRect(tag, 4, 4)
+                painter.drawText(QPointF(tag.center().x()-metrics.horizontalAdvance(fmt)/2,
+                                         tag.center().y()+(metrics.ascent()-metrics.descent())/2), fmt)
+                painter.setPen(text)
+                fallback = metrics.elidedText(stem or filename, Qt.TextElideMode.ElideMiddle,
+                                              max(0, int(tag.left()-rect.left()-16)))
                 painter.drawText(QPointF(rect.left()+9, rect.top()+17), fallback)
                 painter.drawText(QPointF(rect.left()+9, rect.top()+34),
                                  resolution + "  " + size)
