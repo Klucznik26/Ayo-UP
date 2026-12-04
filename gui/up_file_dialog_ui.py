@@ -57,7 +57,7 @@ class FileDialogTitleBar(QWidget):
     """Client-side title bar; compositor handles movement where supported."""
 
     def __init__(self, dialog, theme, normal, active, selected, disabled,
-                 emblem_shape='<path d="M3 7V5h6l2 2h10v13H3z"/>'):
+                 emblem_shape='<path d="M3 7V5h6l2 2h10v13H3z"/>', *, translate=None):
         super().__init__(dialog)
         self._dialog = dialog
         self._drag_offset = None
@@ -97,8 +97,9 @@ class FileDialogTitleBar(QWidget):
             normal, active, selected, disabled,
         ))
         from core.up_settings_logic import SettingsLogic
-        close.setToolTip(SettingsLogic.tr('qt_cancel'))
-        close.setAccessibleName(SettingsLogic.tr('qt_cancel'))
+        tr = translate or SettingsLogic.tr
+        close.setToolTip(tr('qt_cancel'))
+        close.setAccessibleName(tr('qt_cancel'))
         close.setCursor(Qt.CursorShape.PointingHandCursor)
         close.setStyleSheet(
             "QToolButton { background: transparent; border: 1px solid transparent;"
@@ -138,7 +139,7 @@ class FileDialogTitleBar(QWidget):
         super().mouseReleaseEvent(event)
 
 
-def _install_title_bar(dialog, theme, normal, active, selected, disabled):
+def _install_title_bar(dialog, theme, normal, active, selected, disabled, translate=None):
     layout = dialog.layout()
     if layout is None:
         return
@@ -151,12 +152,12 @@ def _install_title_bar(dialog, theme, normal, active, selected, disabled):
     # A layout menu bar reserves a full-width strip without changing the
     # QFileDialog's internal grid or replacing its file selection machinery.
     layout.setMenuBar(FileDialogTitleBar(
-        dialog, theme, normal, active, selected, disabled,
+        dialog, theme, normal, active, selected, disabled, translate=translate,
     ))
     dialog.setSizeGripEnabled(True)
 
 
-def create_file_dialog(parent, title, mode, filters=""):
+def create_file_dialog(parent, title, mode, filters="", *, theme_provider=None, translate=None):
     dialog = QFileDialog(parent)
     dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
     dialog.setWindowTitle(title)
@@ -167,7 +168,7 @@ def create_file_dialog(parent, title, mode, filters=""):
     if filters:
         dialog.setNameFilter(filters)
     dialog.ensurePolished()
-    theme = ThemeSelectorLogic.get_theme()
+    theme = (theme_provider or ThemeSelectorLogic.get_theme)()
     palette = dialog.palette()
     normal = _color(theme["icon_color"], palette, QPalette.ColorRole.WindowText)
     if theme["name"] == "emerald":
@@ -199,16 +200,16 @@ def create_file_dialog(parent, title, mode, filters=""):
             f" border: 1px solid {theme['accent']}; }}"
             "QToolButton:disabled { background: transparent; }"
         )
-    _install_title_bar(dialog, theme, normal, active, selected, disabled)
+    _install_title_bar(dialog, theme, normal, active, selected, disabled, translate)
     return dialog
 
 
-def select_directory(parent, title):
-    dialog = create_file_dialog(parent, title, QFileDialog.FileMode.Directory)
+def select_directory(parent, title, *, theme_provider=None, translate=None):
+    dialog = create_file_dialog(parent, title, QFileDialog.FileMode.Directory, theme_provider=theme_provider, translate=translate)
     return dialog.selectedFiles()[0] if dialog.exec() and dialog.selectedFiles() else ""
 
 
-def select_files(parent, title, filters, multiple=False):
+def select_files(parent, title, filters, multiple=False, *, theme_provider=None, translate=None):
     mode = QFileDialog.FileMode.ExistingFiles if multiple else QFileDialog.FileMode.ExistingFile
-    dialog = create_file_dialog(parent, title, mode, filters)
+    dialog = create_file_dialog(parent, title, mode, filters, theme_provider=theme_provider, translate=translate)
     return dialog.selectedFiles() if dialog.exec() else []
