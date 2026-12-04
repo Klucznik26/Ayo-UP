@@ -4,6 +4,10 @@ Item {
     id: root
     property var cards: []
     property var pendingCards: []
+    property var incomingCards: []
+    property bool animateRequest: false
+    property int requestSerial: 0
+    onRequestSerialChanged: setCards(incomingCards, animateRequest)
     property color accent: "#72d4b8"
     property real fold: 0
     property real toss: 0
