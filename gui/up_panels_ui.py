@@ -90,11 +90,13 @@ class FileListPanel(QFrame):
         layout = QVBoxLayout(self)
         layout.addWidget(self.file_list)
 
-    def set_files(self, paths, current=0, shuffle=False):
+    def set_files(self, paths, current=0, shuffle=False, *, notify=False):
         with QSignalBlocker(self.file_list):
             self.file_list.set_paths(paths, shuffle=shuffle)
-            if paths:
+            if paths and not notify:
                 self.file_list.setCurrentRow(max(0, min(current, len(paths)-1)))
+        if paths and notify:
+            self.file_list.setCurrentRow(max(0, min(current, len(paths)-1)))
 
     def set_current(self, index):
         with QSignalBlocker(self.file_list):
