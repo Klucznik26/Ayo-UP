@@ -89,5 +89,9 @@
   "lang_cg": "czarnogórski",
   "lang_isv": "międzysłowiański",
   "lang_et": "estoński",
-  "lang_el": "grecki"
+  "lang_el": "grecki",
+  "sort_name": "Nazwa",
+  "sort_size": "Rozmiar",
+  "sort_modified": "Data modyfikacji",
+  "sort_resolution": "Rozdzielczość"
 }
