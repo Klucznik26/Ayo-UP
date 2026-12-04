@@ -98,5 +98,15 @@
   "sort_name": "Nazwa",
   "sort_size": "Rozmiar",
   "sort_modified": "Data modyfikacji",
-  "sort_resolution": "Rozdzielczość"
+  "sort_resolution": "Rozdzielczość",
+  "engine_manager": "Menedżer upscalerów",
+  "engine_intro": "Oficjalne pakiety i zaufane archiwa ZIP. Nowe silniki są testowane przed instalacją.",
+  "engine_archive": "Instaluj z ZIP…",
+  "engine_close": "Zamknij",
+  "engine_verify": "Sprawdź zgodność",
+  "engine_download": "Pobierz i zainstaluj",
+  "engine_installed": "Zainstalowane pakiety: {}",
+  "engine_trust": "Instaluj tylko zaufane archiwa. Test zgodności uruchamia zawarty w nich program z Twoimi uprawnieniami. Kontynuować?",
+  "engine_failure": "Instalacja lub weryfikacja nie powiodła się:",
+  "engine_success": "Silnik przeszedł weryfikację."
 }
