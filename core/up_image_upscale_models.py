@@ -1,6 +1,8 @@
 from pathlib import Path
 from pathlib import PurePosixPath
 import shutil
+import stat
+import tempfile
 import zipfile
 
 from config.settings import load_settings, save_settings
@@ -12,6 +14,7 @@ KNOWN_ENGINE_NAMES = {
     'waifu2x-ncnn-vulkan',
     'realesrgan-ncnn-vulkan',
     'realcugan-ncnn-vulkan',
+    'upscayl-bin',
 }
 _MODEL_DIRS_CACHE = None
 _MODEL_DIRS_STAMP = None
@@ -70,7 +73,7 @@ def get_model_directories() -> list[Path]:
     stamp = _get_models_stamp()
     if _MODEL_DIRS_CACHE is not None and stamp == _MODEL_DIRS_STAMP:
         return list(_MODEL_DIRS_CACHE)
-    model_dirs = [path for path in sorted(MODELS_DIR.iterdir()) if path.is_dir() and is_runnable_model(path)]
+    model_dirs = [path for path in sorted(MODELS_DIR.iterdir()) if path.is_dir() and not path.name.startswith('.') and is_runnable_model(path)]
     _MODEL_DIRS_CACHE = model_dirs
     _MODEL_DIRS_STAMP = stamp
     return list(model_dirs)
@@ -114,37 +117,57 @@ def get_active_model_config() -> tuple[str, Path, Path]:
     return active_name, engine_bin, _compatible_directory(engine_bin, model_dirs)
 
 
-def _validate_archive_members(archive: zipfile.ZipFile) -> None:
-    for member in archive.infolist():
-        parts = PurePosixPath(member.filename.replace('\\', '/')).parts
-        if not parts:
-            continue
-        if parts[0] == '/' or '..' in parts:
-            raise ValueError('The ZIP contains unsafe file paths.')
+def extract_model_zip(zip_path: Path, destination: Path) -> None:
+    """Extract only normal files/directories and restore executable mode."""
+    with zipfile.ZipFile(zip_path) as archive:
+        for member in archive.infolist():
+            name = member.filename.replace('\\', '/')
+            parts = PurePosixPath(name).parts
+            mode = (member.external_attr >> 16) & 0xffff
+            kind = stat.S_IFMT(mode)
+            if (not parts or name.startswith('/') or '..' in parts
+                    or ':' in parts[0] or kind not in (0, stat.S_IFREG, stat.S_IFDIR)):
+                raise ValueError(f'Unsafe archive member: {member.filename}')
+            target = destination.joinpath(*parts)
+            if member.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(member) as source, target.open('wb') as output:
+                shutil.copyfileobj(source, output)
+            if target.name in KNOWN_ENGINE_NAMES:
+                # ZIP extract() loses Unix mode. Only known engine names
+                # receive executable permission, and only for Linux ELF files.
+                with target.open('rb') as binary:
+                    if binary.read(4) == b'\x7fELF':
+                        target.chmod(0o755)
+            elif mode & 0o111:
+                target.chmod(0o755)
+
+
+def publish_model_directory(staged: Path, model_name: str, *, activate=False) -> str:
+    global _MODEL_DIRS_CACHE, _MODEL_DIRS_STAMP
+    if not model_name or model_name in ('.', '..') or Path(model_name).name != model_name:
+        raise ValueError('Invalid model package name')
+    ensure_model_dirs()
+    target = MODELS_DIR / model_name
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(f'Model package already exists: {target}')
+    if not is_runnable_model(staged):
+        raise ValueError('No recognized Linux engine and compatible model weights')
+    # Installer stages beneath MODELS_DIR, so publication is an atomic rename.
+    staged.rename(target)
+    _MODEL_DIRS_CACHE = None
+    _MODEL_DIRS_STAMP = None
+    if activate:
+        set_active_model_name(model_name)
+    return model_name
 
 
 def install_model_archive(zip_path: Path) -> str:
-    global _MODEL_DIRS_CACHE, _MODEL_DIRS_STAMP
     ensure_model_dirs()
-    model_name = zip_path.stem
-    target_dir = MODELS_DIR / model_name
-    if target_dir.exists():
-        shutil.rmtree(target_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        with zipfile.ZipFile(zip_path, 'r') as archive:
-            _validate_archive_members(archive)
-            for member in archive.infolist():
-                archive.extract(member, target_dir)
-    except Exception:
-        shutil.rmtree(target_dir, ignore_errors=True)
-        raise
-    if not is_runnable_model(target_dir):
-        shutil.rmtree(target_dir, ignore_errors=True)
-        raise ValueError(
-            'The ZIP does not contain a runnable NCNN/Vulkan upscaler with an executable binary and model directory.'
-        )
-    _MODEL_DIRS_CACHE = None
-    _MODEL_DIRS_STAMP = None
-    set_active_model_name(model_name)
-    return model_name
+    with tempfile.TemporaryDirectory(prefix='.install-', dir=MODELS_DIR) as temporary:
+        staged = Path(temporary) / 'package'
+        staged.mkdir()
+        extract_model_zip(zip_path, staged)
+        return publish_model_directory(staged, zip_path.stem, activate=True)
