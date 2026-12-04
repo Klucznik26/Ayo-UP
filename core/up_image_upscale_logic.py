@@ -7,11 +7,16 @@ from core.up_image_upscale_models import (
     install_model_archive,
     set_active_model_name,
 )
-from core.up_image_upscale_pipeline import is_engine_available, run_upscale_pipeline
+from core.up_image_upscale_pipeline import (
+    is_engine_available, run_upscale_pipeline, get_supported_scales, get_scale_plan,
+)
 from core.up_settings_logic import SettingsLogic
 
 
 class ImageUpscaleLogic:
+    get_supported_scales = staticmethod(get_supported_scales)
+    get_scale_plan = staticmethod(get_scale_plan)
+
     IMG_EXTS = ('.png', '.jpg', '.jpeg', '.webp')
 
     @staticmethod
