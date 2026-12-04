@@ -124,6 +124,114 @@ class ModularWorkspaceTest(unittest.TestCase):
                 self.assertEqual(finished[-1], [])
                 self.app.processEvents()
 
+    def test_stop_resume_at_image_boundary(self):
+        from threading import Event
+
+        core = UpCore()
+        release = Event()
+        processed = []
+        completed = []
+        loop = QEventLoop()
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        requested = []
+
+        def mock_process(path, output_dir, scale):
+            processed.append((path, output_dir, scale))
+            if len(processed) == 1 and not release.wait(5):
+                raise RuntimeError("Test did not release first image")
+            output = str(Path(output_dir) / ("result-" + Path(path).name))
+            Path(output).write_bytes(Path(path).read_bytes())
+            return output
+
+        def stop_after_start(index, total, path):
+            if index == 1 and not requested:
+                requested.append(core.request_stop())
+                requested.append(core.stopping)
+                requested.append(core.request_stop())
+                release.set()
+
+        def done(errors):
+            completed.append(list(errors))
+            loop.quit()
+
+        core.item_started.connect(stop_after_start)
+        core.batch_finished.connect(done)
+
+        def await_batch():
+            timer.start(8000)
+            loop.exec()
+            timer.stop()
+            if core.busy:
+                release.set()
+                core._thread.request_stop()
+                core._thread.wait()
+                self.app.processEvents()
+                self.fail("Batch completion timed out")
+
+        with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
+             patch.object(UpCore, "get_active_model_name", return_value="test"), \
+             patch.object(ImageUpscaleLogic, "process_single_image", side_effect=mock_process):
+            self.assertTrue(core.load(self.paths))
+            self.assertTrue(core.start(2, str(self.root)))
+            await_batch()
+            self.assertEqual(requested, [True, True, False])
+            self.assertTrue(core.paused)
+            self.assertFalse(core.busy)
+            self.assertFalse(core.stopping)
+            self.assertEqual(core.progress, (1, 2))
+            self.assertEqual(len(core.results()), 1)
+            self.assertEqual(len(processed), 1)
+            first = processed[0][0]
+            self.assertTrue(Path(core.results()[first][0]).exists())
+            self.assertFalse(core.start(4, str(self.root)))
+            # Display sorting must not reorder or restart the saved job.
+            self.assertTrue(core.cycle_sort())
+            self.assertTrue(core.resume())
+            await_batch()
+            self.assertFalse(core.paused)
+            self.assertEqual(core.progress, (2, 2))
+            self.assertEqual([p for p, _, _ in processed], sorted(self.paths))
+            self.assertTrue(all(scale == 2 for _, _, scale in processed))
+            self.assertEqual(len(core.results()), 2)
+            self.assertEqual(completed, [[], []])
+            self.assertFalse(core.resume())
+
+    def test_stop_before_thread_start_and_replace_queue(self):
+        core = UpCore()
+        loop = QEventLoop()
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        core.batch_finished.connect(lambda errors: loop.quit())
+
+        def stop_immediately(busy):
+            if busy:
+                core.request_stop()
+
+        core.busy_changed.connect(stop_immediately)
+        with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
+             patch.object(UpCore, "get_active_model_name", return_value="test"), \
+             patch.object(ImageUpscaleLogic, "process_single_image") as process:
+            self.assertTrue(core.load(self.paths))
+            self.assertTrue(core.start(2, str(self.root)))
+            timer.start(5000)
+            loop.exec()
+            timer.stop()
+            if core.busy:
+                core._thread.request_stop()
+                core._thread.wait()
+                self.app.processEvents()
+                self.fail("Batch completion timed out")
+            process.assert_not_called()
+            self.assertTrue(core.paused)
+            self.assertEqual(core.progress, (0, 2))
+            self.assertTrue(core.load([self.paths[0]]))
+            self.assertFalse(core.paused)
+            self.assertFalse(core.resume())
+            self.assertEqual(core.progress, (0, 0))
+
     def test_host_workspace_and_panel_signals(self):
         core = UpCore()
         with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
