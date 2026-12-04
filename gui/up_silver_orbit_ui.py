@@ -4,9 +4,14 @@ One timer for the hovered control; the overlay never handles input.
 Distances are measured along the actual rounded or circular perimeter.
 """
 from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QRadialGradient
-from PySide6.QtWidgets import QComboBox, QPushButton, QToolButton, QWidget
+from PySide6.QtGui import QColor, QCursor, QPainter, QPainterPath, QRadialGradient
+from PySide6.QtWidgets import QApplication, QComboBox, QPushButton, QToolButton, QWidget
 from shiboken6 import isValid
+
+
+def _can_animate(button):
+    # The Run button opts into decorative hover even when execution is blocked.
+    return button.isEnabled() or bool(button.property('orbitWhenDisabled'))
 
 
 class SilverOrbitOverlay(QWidget):
@@ -50,7 +55,7 @@ class SilverOrbitOverlay(QWidget):
         return path
 
     def paintEvent(self, event):
-        if not isValid(self._button) or not self._button.isEnabled():
+        if not isValid(self._button) or not _can_animate(self._button):
             return
         path = self._track()
         length = path.length()
@@ -120,7 +125,7 @@ class SilverOrbitController(QObject):
         if widget is self._target:
             return
         self._stop()
-        if not widget.isEnabled() or not widget.isVisible():
+        if not _can_animate(widget) or not widget.isVisible():
             return
         self._target = widget
         self._clock.start()
@@ -129,11 +134,20 @@ class SilverOrbitController(QObject):
         self._overlay.raise_()
         self._timer.start()
 
+    @staticmethod
+    def _cursor_over(target):
+        if target.isEnabled():
+            return target.underMouse()
+        # Disabled controls may not receive the usual hover events.
+        hit = QApplication.widgetAt(QCursor.pos())
+        return hit is target or (hit is not None and target.isAncestorOf(hit))
+
     def _tick(self):
         target, overlay = self._target, self._overlay
         if (target is None or overlay is None or not isValid(target)
                 or not isValid(overlay) or not target.isVisible()
-                or not target.isEnabled() or not target.underMouse()):
+                or not _can_animate(target)
+                or not self._cursor_over(target)):
             self._stop()
             return
         if overlay.geometry() != target.rect():
@@ -148,10 +162,18 @@ class SilverOrbitController(QObject):
             if kind in (QEvent.Type.Leave, QEvent.Type.Hide, QEvent.Type.Close,
                         QEvent.Type.Destroy):
                 self._stop()
-            elif kind == QEvent.Type.EnabledChange and not obj.isEnabled():
+            elif kind == QEvent.Type.EnabledChange and not _can_animate(obj):
                 self._stop()
         elif kind == QEvent.Type.WindowDeactivate and self._target is not None:
             self._stop()
+        # On some platforms a disabled button's mouse move is delivered to
+        # its enabled parent instead. Detect the opted-in control under it.
+        if kind in (QEvent.Type.MouseMove, QEvent.Type.HoverMove, QEvent.Type.Enter):
+            if self._target is None:
+                hit = QApplication.widgetAt(QCursor.pos())
+                if (hit is not None and self._eligible(hit)
+                        and hit.property('orbitWhenDisabled')):
+                    self._start(hit)
         return False
 
 
