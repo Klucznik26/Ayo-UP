@@ -1,0 +1,125 @@
+"""AyoUP signature: fixed black background, vector silver lettering and violet pulse."""
+from pathlib import Path
+from random import randint
+
+from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QRadialGradient
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+
+class SignatureUI(QWidget):
+    """AMBO-inspired intermittent travelling light; independent of app theme."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ayoSignature")
+        self.setFixedHeight(58)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
+        self._renderer = QSvgRenderer(
+            str(Path(__file__).resolve().parents[1] / "assets" / "ayoup_signature.svg"),
+            self,
+        )
+        self._underline = QPainterPath(QPointF(70, 57))
+        self._underline.cubicTo(62, 70, 113, 69, 150, 61)
+        self._underline.cubicTo(185, 53, 221, 54, 250, 60)
+        self._length = self._underline.length()
+        self._clock = QElapsedTimer()
+        self._idle = QTimer(self)
+        self._idle.setSingleShot(True)
+        self._idle.timeout.connect(self._start_pulse)
+        self._frames = QTimer(self)
+        self._frames.setInterval(16)
+        self._frames.timeout.connect(self._tick)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not self._idle.isActive() and not self._frames.isActive():
+            self._idle.start(900)
+
+    def hideEvent(self, event):
+        self._idle.stop()
+        self._frames.stop()
+        self._clock.invalidate()
+        super().hideEvent(event)
+
+    def _start_pulse(self):
+        if not self.isVisible():
+            return
+        self._clock.start()
+        self._frames.start()
+        self.update()
+
+    def _tick(self):
+        if not self.isVisible():
+            self._frames.stop()
+            self._clock.invalidate()
+            return
+        if self._clock.elapsed() >= 2109:
+            self._frames.stop()
+            self._clock.invalidate()
+            self._idle.start(randint(4000, 12000))
+        self.update()
+
+    def _point(self, phase):
+        return self._underline.pointAtPercent(
+            self._underline.percentAtLength(phase * self._length)
+        )
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        try:
+            # Deliberately ignore the selected theme, including the system palette.
+            painter.fillRect(self.rect(), QColor("#000000"))
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            scale = min(max(0, self.width()-8)/320, self.height()/70)
+            if scale <= 0:
+                return
+            painter.translate((self.width()-320*scale)/2,
+                              (self.height()-70*scale)/2)
+            painter.scale(scale, scale)
+            if self._renderer.isValid():
+                self._renderer.render(painter, QRectF(0, 0, 320, 70))
+            else:
+                font = QFont(self.font())
+                font.setItalic(True)
+                font.setPixelSize(40)
+                painter.setFont(font)
+                painter.setPen(QColor("#C4CCD3"))
+                painter.drawText(QRectF(0, 0, 320, 55),
+                                 int(Qt.AlignmentFlag.AlignCenter), "AyoUP")
+            pen = QPen(QColor("#727781"))
+            pen.setWidthF(1.4)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(self._underline)
+
+            if not self._clock.isValid():
+                return
+            phase = self._clock.elapsed()/1850.0
+            painter.setPen(Qt.PenStyle.NoPen)
+            for i in range(40):
+                p = phase - (40-i)*0.0035
+                if 0 <= p <= 1:
+                    strength = (i+1)/40.0
+                    alpha = round(235*strength*(.25+.75*strength))
+                    painter.setBrush(QColor(160, 100, 255, alpha))
+                    radius = (1.5+i*.065)/2
+                    painter.drawEllipse(self._point(p), radius, radius)
+            if 0 <= phase <= 1:
+                pos = self._point(phase)
+                glow = QRadialGradient(pos, 9.0)
+                glow.setColorAt(0, QColor(229, 202, 255, 220))
+                glow.setColorAt(.28, QColor(176, 120, 255, 195))
+                glow.setColorAt(.65, QColor(139, 53, 255, 65))
+                glow.setColorAt(1, QColor(139, 53, 255, 0))
+                painter.setBrush(glow)
+                painter.drawEllipse(pos, 9.0, 9.0)
+                painter.setBrush(QColor("#B078FF"))
+                painter.drawEllipse(pos, 2.8, 2.8)
+                painter.setBrush(QColor("#F5E9FF"))
+                painter.drawEllipse(pos, 1.25, 1.25)
+        finally:
+            painter.end()
