@@ -33,35 +33,62 @@ def texture(path, material, width=120, height=1320):
     kind, rgb = material
     rng = random.Random(391)
     raw = bytearray(width * height * 3)
-    # Vertical brushed grain and asymmetric cylindrical lighting.
-    # Broad, high-contrast longitudinal scratches survive downscaling
-    # from the 120px texture to the 60px sidebar.
-    coarse_grain = [rng.uniform(-20, 20) for _ in range((width + 3)//4 + 1)]
-    column_grain = []
-    for x in range(width):
-        i, fraction = divmod(x, 4)
-        fraction /= 4
-        broad = coarse_grain[i] * (1-fraction) + coarse_grain[i+1] * fraction
-        fine = 9 * math.sin(x * 2 * math.pi / 6.5)
-        column_grain.append(broad + fine + rng.gauss(0, 3.2))
+    # Irregular longitudinal grain: random spacing, gently wandering
+    # scratches and local changes in intensity along the panel.
+    def grain_profile():
+        knots = [(0, rng.uniform(-27, 27))]
+        while knots[-1][0] < width:
+            knots.append((knots[-1][0] + rng.randint(2, 6), rng.uniform(-27, 27)))
+        profile = []
+        j = 0
+        for x in range(width):
+            while x > knots[j+1][0]:
+                j += 1
+            x0, g0 = knots[j]
+            x1, g1 = knots[j+1]
+            f = (x-x0)/(x1-x0)
+            profile.append(g0*(1-f) + g1*f + rng.uniform(-4, 4))
+        return profile
+
+    def sample(profile, x):
+        x = max(0.0, min(width-1.0, x))
+        i = int(x)
+        f = x-i
+        return profile[i]*(1-f) + profile[min(i+1, width-1)]*f
+
+    permanent_grain = grain_profile()
+    grain_layers = [(0, grain_profile())]
+    while grain_layers[-1][0] < height-1:
+        grain_layers.append((grain_layers[-1][0] + rng.randint(85, 230), grain_profile()))
     metal_profile = []
     for x in range(width):
         u = x / max(1, width - 1)
-        t = 2 * u - 1
-        cylinder = 26 * (1 - t*t) - 7 * abs(t)**1.7
-        specular = 8 * math.exp(-((u - .34) / .11)**2)
-        bevel = -5 if x < 2 or x > width - 3 else 0
-        metal_profile.append(column_grain[x] + cylinder + specular + bevel)
+        t = 2*u-1
+        cylinder = 26*(1-t*t)-7*abs(t)**1.7
+        specular = 8*math.exp(-((u-.34)/.11)**2)
+        bevel = -5 if x < 2 or x > width-3 else 0
+        metal_profile.append(cylinder + specular + bevel)
 
+    layer = 0
     pos = 0
     for y in range(height):
         v = y / max(1, height - 1)
+        while layer+1 < len(grain_layers)-1 and y > grain_layers[layer+1][0]:
+            layer += 1
+        y0, g0 = grain_layers[layer]
+        y1, g1 = grain_layers[layer+1]
+        f = (y-y0)/(y1-y0)
+        f = f*f*(3-2*f)
         for x in range(width):
             u = x / max(1, width - 1)
             if kind == 'metal':
-                delta = metal_profile[x] + rng.gauss(0, .75)
-                delta += .8 * math.sin(y * .018 + x * .03)
-                delta -= 2 * abs(v - .5)**1.35
+                # Slow, sub-pixel-scale lateral wandering; not a sine stripe pattern.
+                shift = 1.5*math.sin(y*.012+x*.065) + .8*math.sin(y*.029-x*.13)
+                sx = x+shift
+                local = sample(g0, sx)*(1-f) + sample(g1, sx)*f
+                grain = .43*sample(permanent_grain, sx) + .88*local
+                delta = metal_profile[x] + grain + rng.gauss(0, 1.3)
+                delta -= 2*abs(v-.5)**1.35
             elif kind == 'carbon':
                 cell = 12
                 weave = (x//cell + y//cell) % 2
