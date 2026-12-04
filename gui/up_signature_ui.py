@@ -11,12 +11,15 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 class SignatureUI(QWidget):
     """AMBO-inspired intermittent travelling light; independent of app theme."""
 
+    FLIGHT_MS = 1850
+    TAIL_LENGTH = .42  # three times the original .14 of the path
+    TAIL_PARTICLES = 120
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ayoSignature")
         self.setFixedHeight(68)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self._renderer = QSvgRenderer(
             str(Path(__file__).resolve().parents[1] / "assets" / "ayoup_signature.svg"),
             self,
@@ -62,7 +65,7 @@ class SignatureUI(QWidget):
             self._frames.stop()
             self._clock.invalidate()
             return
-        if self._clock.elapsed() >= 2109:
+        if self._clock.elapsed() >= self.FLIGHT_MS * (1 + self.TAIL_LENGTH):
             self._frames.stop()
             self._clock.invalidate()
             self._idle.start(randint(4000, 12000))
@@ -77,8 +80,12 @@ class SignatureUI(QWidget):
         painter = QPainter(self)
         try:
             # Deliberately ignore the selected theme, including the system palette.
-            painter.fillRect(self.rect(), QColor("#000000"))
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            # Rounded black plate; only the tiny outer corners show the parent.
+            plate = QPainterPath()
+            plate.addRoundedRect(QRectF(self.rect()), 8, 8)
+            painter.fillPath(plate, QColor("#000000"))
+            painter.setClipPath(plate)
             scale = min(max(0, self.width()-8)/320, self.height()/88)
             if scale <= 0:
                 return
@@ -100,15 +107,19 @@ class SignatureUI(QWidget):
 
             if not self._clock.isValid():
                 return
-            phase = self._clock.elapsed()/1850.0
+            phase = self._clock.elapsed()/self.FLIGHT_MS
             painter.setPen(Qt.PenStyle.NoPen)
-            for i in range(40):
-                p = phase - (40-i)*0.0035
+            for i in range(self.TAIL_PARTICLES):
+                strength = (i+1)/self.TAIL_PARTICLES
+                p = phase - self.TAIL_LENGTH*(1-i/self.TAIL_PARTICLES)
                 if 0 <= p <= 1:
-                    strength = (i+1)/40.0
-                    alpha = round(235*strength*(.25+.75*strength))
-                    painter.setBrush(QColor(160, 100, 255, alpha))
-                    radius = (1.5+i*.065)/2
+                    # Dark violet tail, bright amethyst near the head.
+                    alpha = round(240*strength*(.32+.68*strength))
+                    tint = QColor(round(105+100*strength),
+                                  round(28+128*strength),
+                                  round(220+35*strength), alpha)
+                    painter.setBrush(tint)
+                    radius = .75+1.27*strength
                     painter.drawEllipse(self._point(p), radius, radius)
             if 0 <= phase <= 1:
                 pos = self._point(phase)
