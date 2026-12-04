@@ -16,12 +16,9 @@ class SettingsUI(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName('narrowPanel')
+        self._carbon_background = None
         self.setFixedWidth(60)
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(30)
-        shadow.setOffset(0, 6)
-        shadow.setColor(QColor(0, 0, 0, 60))
-        self.setGraphicsEffect(shadow)
+        self._restore_panel_shadow()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 20, 0, 20)
         layout.setSpacing(20)
@@ -49,6 +46,58 @@ class SettingsUI(QFrame):
         layout.addWidget(self.btn_close, 0, Qt.AlignCenter)
         self.retranslate_ui()
         QTimer.singleShot(0, self._load_icons)
+        self._install_carbon_background()
+
+    def _restore_panel_shadow(self):
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(30)
+        shadow.setOffset(0, 6)
+        shadow.setColor(QColor(0, 0, 0, 60))
+        self.setGraphicsEffect(shadow)
+
+    def _install_carbon_background(self):
+        from gui.up_carbon_panel_ui import create_carbon_background
+
+        view = create_carbon_background(self)
+        if view is None:
+            return
+        self._carbon_background = view
+        # A QWidget graphics effect over a Quick render target is not reliable.
+        # Keep the existing per-button hover effects, but remove the panel effect.
+        self.setGraphicsEffect(None)
+        view.setGeometry(self.rect())
+        view.lower()
+        for button in (self.btn_logo, self.btn_lang, self.btn_theme, self.btn_close):
+            button.raise_()
+        view.sceneGraphError.connect(self._carbon_failed)
+        root = view.rootObject()
+        if hasattr(root, "shaderFailedChanged"):
+            root.shaderFailedChanged.connect(self._check_carbon_shader)
+        view.show()
+        QTimer.singleShot(0, self._check_carbon_shader)
+
+    def _check_carbon_shader(self):
+        view = self._carbon_background
+        if view is not None:
+            root = view.rootObject()
+            if root is not None and root.property("shaderFailed"):
+                self._carbon_failed("ShaderEffect", root.property("shaderLog"))
+
+    def _carbon_failed(self, *details):
+        view = self._carbon_background
+        if view is None:
+            return
+        print("[AyoUP] Carbon render failed:", *details)
+        self._carbon_background = None
+        view.hide()
+        view.deleteLater()
+        self._restore_panel_shadow()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        view = getattr(self, "_carbon_background", None)
+        if view is not None:
+            view.setGeometry(self.rect())
 
     def eventFilter(self, obj, event):
         # Animacja powiększania i świecenia po najechaniu myszką
@@ -144,6 +193,9 @@ class SettingsUI(QFrame):
     def _apply_theme(self, code):
         SettingsLogic.set_theme(code)
         ThemeSelectorLogic.apply(QApplication.instance())
+        if self._carbon_background is not None:
+            from gui.up_carbon_panel_ui import background_color
+            self._carbon_background.setClearColor(background_color(self))
 
     def retranslate_ui(self):
         tr = SettingsLogic.tr
