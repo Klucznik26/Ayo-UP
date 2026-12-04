@@ -13,8 +13,11 @@ Item {
     property real lightX: 0.40
     property real lightY: 0.40
     property real lightPower: 1.0
+    readonly property bool shaderFailed: effect.status === ShaderEffect.Error
+    readonly property string shaderLog: effect.log
 
     ShaderEffect {
+        id: effect
         anchors.fill: parent
         fragmentShader: root.shaderUrl
         property vector2d panelSize: Qt.vector2d(width, height)
