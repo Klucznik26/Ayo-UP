@@ -1,5 +1,9 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QMouseEvent, QPainter, QPen
+import json
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPen
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from core.up_settings_language_preview_logic import DEFAULT_ROOT_STYLE
@@ -94,26 +98,41 @@ SAFE_NATIVE_LABELS = {
 }
 
 
-def _flag_font_family():
-    # Do not inherit the application's text font for regional-indicator emoji.
-    families = {name.casefold(): name for name in QFontDatabase.families()}
-    for name in ("Noto Color Emoji", "Apple Color Emoji", "Twemoji Mozilla",
-                 "EmojiOne Color", "Noto Emoji"):
-        if name.casefold() in families:
-            return families[name.casefold()]
-    return None
+def _load_flag_svgs():
+    """Load bundled vector art, never a system font or a network resource."""
+    directory = Path(__file__).resolve().parents[1] / "assets" / "icons"
+    flags = {}
+    for path in sorted(directory.glob("language_flags_[0-9]*.json")):
+        try:
+            flags.update(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as exc:
+            print(f"[AyoUP] Cannot load flags {path.name}: {exc}")
+    return flags
+
+
+def _flag_country(symbol):
+    # Preserve the existing country assignments without rendering emoji.
+    return "".join(chr(ord(c) - 0x1F1E6 + ord("a"))
+                   for c in symbol if 0x1F1E6 <= ord(c) <= 0x1F1FF)
+
+
+_GLOBE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<circle cx="24" cy="24" r="20" fill="#2879a5" stroke="#d2ecec" stroke-width="2"/>
+<path d="M5 24h38M9 14h30M9 34h30" fill="none" stroke="#d2ecec" stroke-width="1.5"/>
+<ellipse cx="24" cy="24" rx="9" ry="20" fill="none" stroke="#d2ecec" stroke-width="1.5"/>
+</svg>"""
 
 
 class SettingsLanguageOptionUI(QPushButton):
     hovered = Signal(str, str, str)
     left = Signal()
 
-    def __init__(self, flag, native_name, code, parent=None, emoji_family=None):
+    def __init__(self, flag, native_name, code, parent=None, flag_svg=None):
         super().__init__("", parent)
         self.flag = flag
         self.native_name = native_name
         self.code = code
-        self._emoji_family = emoji_family
+        self._flag_renderer = QSvgRenderer(QByteArray((flag_svg or '').encode('utf-8')), self)
         self.setAccessibleName(native_name)
         self.setToolTip(native_name)
         self._hovered = False
@@ -162,19 +181,19 @@ class SettingsLanguageOptionUI(QPushButton):
             painter.setPen(QPen(border_color, 1))
             painter.drawRoundedRect(tile_rect, 12, 12)
 
-            if self._emoji_family:
-                font = QFont(self._emoji_family)
-                font.setPixelSize(self._hover_font_px if self._hovered else self._normal_font_px)
-                symbol = self.flag
+            if self._flag_renderer.isValid():
+                width = 60.0 if self._hovered else 47.0
+                height = width if self.code == "isv" else width * 0.75
+                target = QRectF((self.width() - width) / 2,
+                                (self.height() - height) / 2, width, height)
+                self._flag_renderer.render(painter, target)
             else:
-                # A usable language label even on systems without a flag font.
                 font = QFont(self.font())
                 font.setPixelSize(21 if self._hovered else 18)
                 font.setBold(True)
-                symbol = self.code.upper()
-            painter.setFont(font)
-            painter.setPen(QColor("#F2F4F3"))
-            painter.drawText(self.rect(), Qt.AlignCenter, symbol)
+                painter.setFont(font)
+                painter.setPen(QColor("#F2F4F3"))
+                painter.drawText(self.rect(), Qt.AlignCenter, self.code.upper())
         finally:
             painter.end()
 
@@ -225,17 +244,13 @@ class SettingsLanguageUI(QDialog):
         grid_layout = QGridLayout(grid_widget)
         grid_layout.setSpacing(8)
 
-        emoji_family = _flag_font_family()
-        if emoji_family:
-            if hasattr(QFontDatabase, 'setApplicationEmojiFontFamilies'):
-                QFontDatabase.setApplicationEmojiFontFamilies([emoji_family])
-        else:
-            print('[AyoUP] No supported flag emoji font; using language codes.')
+        flag_svgs = _load_flag_svgs()
         columns = 7
         for i, (code, native_name, flag) in enumerate(LANGUAGES):
             row = i // columns
             col = i % columns
-            btn = SettingsLanguageOptionUI(flag, native_name, code, emoji_family=emoji_family)
+            svg = _GLOBE_SVG if code == 'isv' else flag_svgs.get(_flag_country(flag))
+            btn = SettingsLanguageOptionUI(flag, native_name, code, flag_svg=svg)
             btn.clicked.connect(lambda _checked=False, c=code: (self.language_selected.emit(c), self.accept()))
             btn.hovered.connect(self.on_hover)
             btn.left.connect(self.on_leave)
