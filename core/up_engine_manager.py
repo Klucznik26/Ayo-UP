@@ -19,7 +19,7 @@ CATALOG = (
 )
 
 
-def verify_engine(package, progress=lambda message: None):
+def verify_engine(package, progress=lambda message: None, *, translate=None):
     """Check ELF architecture and perform a small real inference per native scale.
 
     This executes the supplied binary as the current user. It is not a
@@ -47,7 +47,8 @@ def verify_engine(package, progress=lambda message: None):
         if not image.save(str(source)):
             raise RuntimeError("Cannot create test image")
         for scale in profile.native_scales:
-            progress(f"{engine.name}: test x{scale}")
+            label = translate("engine_verify") if translate else "Verify compatibility"
+            progress(f"{label}: {engine.name} ×{scale}")
             output = Path(temp) / f"result-{scale}.png"
             command = [str(engine.resolve()), "-i", str(source), "-o", str(output),
                        "-s", str(scale), "-m", str(directory.resolve()), *profile.args]
@@ -77,14 +78,18 @@ class UpEngineManager:
         return tuple(models.get_model_names())
 
     @staticmethod
-    def install_catalog(key, progress=lambda message: None):
-        progress(f"Downloading / checking {key}...")
-        return installer.install(key, verify=lambda path: verify_engine(path, progress))
+    def install_catalog(key, progress=lambda message: None, *, translate=None):
+        label = translate("engine_download") if translate else "Download and install"
+        if all(name in models.get_model_names() for name in installer.package_names(key)):
+            label = translate("engine_verify") if translate else "Verify compatibility"
+        progress(f"{label}: {key}…")
+        return installer.install(key, verify=lambda path: verify_engine(path, progress, translate=translate))
 
     @staticmethod
-    def install_archive(path, progress=lambda message: None):
+    def install_archive(path, progress=lambda message: None, *, translate=None):
         archive = Path(path)
-        progress(f"Checking {archive.name}...")
+        label = translate("engine_verify") if translate else "Verify compatibility"
+        progress(f"{label}: {archive.name}…")
         return models.install_model_archive(
-            archive, verify=lambda staged: verify_engine(staged, progress), activate=False
+            archive, verify=lambda staged: verify_engine(staged, progress, translate=translate), activate=False
         )

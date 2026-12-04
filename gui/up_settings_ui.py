@@ -4,6 +4,7 @@ from PySide6.QtCore import QSize, Signal, QEvent, QTimer
 from PySide6.QtGui import QIcon, QColor, Qt, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QGraphicsDropShadowEffect, QPushButton, QSpacerItem, QSizePolicy, QVBoxLayout
 
+from config.version import VERSION
 from core.up_icon_crop_logic import crop_alpha_pixmap
 from core.up_settings_logic import SettingsLogic
 from core.up_theme_selector_logic import ThemeSelectorLogic
@@ -148,7 +149,7 @@ class SettingsUI(QFrame):
     def _open_info(self):
         from gui.up_settings_info_ui import SettingsInfoUI
 
-        SettingsInfoUI('1.7.1', parent=self).exec()
+        SettingsInfoUI(VERSION, parent=self).exec()
 
     def _open_language_selector(self):
         from gui.up_settings_language_ui import SettingsLanguageUI

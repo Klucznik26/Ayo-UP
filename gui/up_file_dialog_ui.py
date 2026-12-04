@@ -167,6 +167,15 @@ def create_file_dialog(parent, title, mode, filters="", *, theme_provider=None, 
         dialog.setOption(QFileDialog.Option.ShowDirsOnly, True)
     if filters:
         dialog.setNameFilter(filters)
+    # Explicit labels work even on Qt builds without a catalog for this locale.
+    from core.up_settings_logic import SettingsLogic
+    tr = translate or SettingsLogic.tr
+    for label, key in ((QFileDialog.DialogLabel.LookIn, 'qt_look_in'),
+                       (QFileDialog.DialogLabel.FileName, 'qt_file_name'),
+                       (QFileDialog.DialogLabel.FileType, 'qt_files_of_type'),
+                       (QFileDialog.DialogLabel.Accept, 'qt_open'),
+                       (QFileDialog.DialogLabel.Reject, 'qt_cancel')):
+        dialog.setLabelText(label, tr(key))
     dialog.ensurePolished()
     palette = dialog.palette()
     # Host palettes may provide only the tokens they override. Fill the

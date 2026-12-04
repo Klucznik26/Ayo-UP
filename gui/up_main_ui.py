@@ -2,11 +2,12 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMainWindow, QVBoxLayout, QWidget
 
 from core.up_core import UpCore
+from config.version import VERSION
 from gui.up_workspace_ui import UpWorkspaceUI
 
 
 class MainUI(QMainWindow):
-    VERSION = '1.7.1'
+    VERSION = VERSION
 
     def __init__(self):
         super().__init__()

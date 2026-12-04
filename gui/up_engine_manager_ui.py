@@ -124,25 +124,35 @@ class UpEngineManagerUI(QDialog):
         self.installed_label.setText(
             self._text("engine_installed", "Installed packages: {}").format(len(installed)))
 
+    def _progress_translator(self):
+        # Snapshot on the GUI thread; worker never reads host widgets.
+        values = {key: self._tr(key) for key in ("engine_download", "engine_verify")}
+        return values.__getitem__
+
     def _catalog(self, key):
-        self._start(lambda progress: self.manager.install_catalog(key, progress))
+        translate = self._progress_translator()
+        self._start(lambda progress: self.manager.install_catalog(key, progress, translate=translate))
 
     def _archive(self):
         if self._thread is not None:
             return
         paths = self._picker(self, self._text("engine_archive", "Install from ZIP…"),
-                             "ZIP (*.zip)")
+                             f"{self._tr('filter_zip')} (*.zip)")
         if not paths:
             return
-        answer = QMessageBox.question(
-            self, self.windowTitle(),
-            self._text("engine_trust", "Only install trusted archives. Compatibility testing executes the included program with your user permissions. Continue?"),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+        question = QMessageBox(self)
+        question.setWindowTitle(self.windowTitle())
+        question.setIcon(QMessageBox.Icon.Warning)
+        question.setText(self._tr("engine_trust"))
+        confirm = question.addButton(self._tr("confirm"), QMessageBox.ButtonRole.AcceptRole)
+        cancel = question.addButton(self._tr("cancel"), QMessageBox.ButtonRole.RejectRole)
+        question.setDefaultButton(cancel)
+        question.setEscapeButton(cancel)
+        question.exec()
+        if question.clickedButton() is confirm:
             path = Path(paths[0])
-            self._start(lambda progress: self.manager.install_archive(path, progress))
+            translate = self._progress_translator()
+            self._start(lambda progress: self.manager.install_archive(path, progress, translate=translate))
 
     def _start(self, action):
         if self._thread is not None:
