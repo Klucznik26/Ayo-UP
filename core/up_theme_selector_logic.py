@@ -361,6 +361,34 @@ class ThemeSelectorLogic:
         QToolButton:pressed {{ background-color: {t['accent']}; color: {t['selection_text']}; }}
         QComboBox, QLineEdit {{ background-color: {t['field_bg']}; color: {t['text']}; border: 1px solid {t['border']}; border-radius: 8px; padding: 4px 6px; }}
         QComboBox::drop-down {{ border: none; }}
+        QComboBox#openSourceSelector {{
+            background-color: {t['field_alt_bg']}; color: {t['text']};
+            border: 1px solid {t['border']}; border-radius: 8px;
+            padding: 8px 25px 8px 9px; font-size: 11px; font-weight: bold;
+        }}
+        QComboBox#openSourceSelector:hover, QComboBox#openSourceSelector:on {{
+            border: 1px solid {t['accent']};
+        }}
+        QComboBox#openSourceSelector::drop-down {{ width: 23px; border: none; }}
+        QComboBox#openSourceSelector QAbstractItemView {{
+            background-color: {t['field_alt_bg']}; color: {t['text']};
+            border: 1px solid {t['border']}; border-radius: 4px; outline: none;
+            selection-background-color: {t['selection_bg']};
+            selection-color: {t['selection_text']};
+        }}
+        QComboBox#openSourceSelector QAbstractItemView::item {{
+            min-height: 34px; padding: 5px 8px;
+        }}
+        QComboBox#openSourceSelector QAbstractItemView::item:selected {{
+            background-color: {t['selection_bg']}; color: {t['selection_text']};
+        }}
+        QMenu {{
+            background-color: {t['field_alt_bg']}; color: {t['text']};
+            border: 1px solid {t['border']}; padding: 3px;
+        }}
+        QMenu::item {{ padding: 7px 14px; }}
+        QMenu::item:selected {{ background-color: {t['selection_bg']}; color: {t['selection_text']}; }}
+
         QComboBox QAbstractItemView, QListWidget, QListView, QTreeView, QTableWidget {{
             background-color: {t['field_alt_bg']};
             color: {t['text']};
