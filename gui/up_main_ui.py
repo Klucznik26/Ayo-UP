@@ -157,6 +157,7 @@ class MainUI(QMainWindow):
             return
         self.image_upscale_ui.btn_run.set_progress(index, total)
         self.session_logic.register_output(_path, _output_path, _error)
+        self.preview_ui.file_list.set_result(_path, bool(_output_path and not _error))
         current_row = self.preview_ui.file_list.currentRow()
         if self.session_logic.has_output_for_index(current_row):
             input_path, output_path = self.session_logic.get_preview_paths(current_row)
