@@ -5,7 +5,8 @@ from core.up_settings_logic import SettingsLogic
 
 
 class ImageUpscaleScaleUI:
-    def __init__(self, parent_layout, initial=2):
+    def __init__(self, parent_layout, initial=2, *, translate=None):
+        self._tr = translate or SettingsLogic.tr
         self.scale = initial
         self.label = QLabel()
         self.label.setObjectName('scaleLabel')
@@ -34,4 +35,4 @@ class ImageUpscaleScaleUI:
         return self.scale
 
     def retranslate_ui(self):
-        self.label.setText(f"{SettingsLogic.tr('scale')}: x{self.scale}")
+        self.label.setText(f"{self._tr('scale')}: x{self.scale}")
