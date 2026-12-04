@@ -18,6 +18,7 @@ class UpCore(QObject):
     item_started = Signal(int, int, str)
     item_finished = Signal(int, int, str, str, str)
     batch_finished = Signal(list)
+    model_changed = Signal(object)   # updated readiness / UpSessionState
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -25,6 +26,8 @@ class UpCore(QObject):
         self._thread = None
         self._worker = None
         self._errors = []
+        self._results = {}
+        self.progress = (0, 0)
 
     @property
     def busy(self):
@@ -37,6 +40,10 @@ class UpCore(QObject):
     def state(self):
         return self.session.state()
 
+    def results(self):
+        """Snapshot of path -> (output_path, error) for reattaching views."""
+        return dict(self._results)
+
     def preview_paths(self):
         return self.session.get_preview_paths(self.session.current_index)
 
@@ -44,6 +51,8 @@ class UpCore(QObject):
     def load(self, paths):
         if self.busy or not self.session.load_paths(paths):
             return False
+        self._results.clear()
+        self.progress = (0, 0)
         state = self.state()
         self.queue_changed.emit(state, False)
         self.selection_changed.emit(state)
@@ -75,6 +84,7 @@ class UpCore(QObject):
         if self.busy or not state.is_ready_to_run or not output_dir or scale not in (2, 4):
             return False
         self._errors = []
+        self.progress = (0, len(state.input_files))
         thread = QThread(self)
         worker = BatchWorkerLogic(state.input_files, output_dir, scale)
         self._thread, self._worker = thread, worker
@@ -101,6 +111,8 @@ class UpCore(QObject):
     @Slot(int, int, str, str, str)
     def _on_item_finished(self, index, total, path, output_path, error):
         self.session.register_output(path, output_path, error)
+        self._results[path] = (output_path, error)
+        self.progress = (index, total)
         self.item_finished.emit(index, total, path, output_path, error)
 
     @Slot(list)
@@ -122,5 +134,16 @@ class UpCore(QObject):
 
     get_model_names = staticmethod(ImageUpscaleLogic.get_model_names)
     get_active_model_name = staticmethod(ImageUpscaleLogic.get_active_model_name)
-    set_active_model = staticmethod(ImageUpscaleLogic.set_active_model)
-    install_model = staticmethod(ImageUpscaleLogic.install_model)
+    @Slot(str)
+    def set_active_model(self, name):
+        if self.busy or not name:
+            return
+        ImageUpscaleLogic.set_active_model(name)
+        self.model_changed.emit(self.state())
+
+    def install_model(self, zip_path):
+        if self.busy:
+            raise RuntimeError('Cannot install a model while processing')
+        name = ImageUpscaleLogic.install_model(zip_path)
+        self.model_changed.emit(self.state())
+        return name
