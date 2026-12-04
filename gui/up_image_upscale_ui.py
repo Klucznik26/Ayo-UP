@@ -74,11 +74,12 @@ class ImageUpscaleUI(QFrame):
         self.btn_output = QPushButton(); self.btn_output.setObjectName('runButton'); self.btn_output.setMinimumHeight(60); self.btn_output.clicked.connect(self._choose_output)
         self.status_label = QLabel(); self.status_label.setWordWrap(True); self.status_label.setProperty('secondary', True); self.status_label.hide()
         self.label_upscaler = QLabel()
-        self.combo_upscaler = QComboBox(); self.combo_upscaler.currentTextChanged.connect(self.backend.set_active_model)
+        self.combo_upscaler = QComboBox(); self.combo_upscaler.currentTextChanged.connect(self._model_selected)
         self.btn_add_model = QPushButton('+'); self.btn_add_model.setFixedSize(35, 35); self.btn_add_model.clicked.connect(self._install_model)
         model_layout = QHBoxLayout(); model_layout.addWidget(self.combo_upscaler); model_layout.addWidget(self.btn_add_model)
         layout.addWidget(self.btn_open); layout.addWidget(self.btn_output); layout.addWidget(self.status_label); layout.addWidget(self.label_upscaler); layout.addLayout(model_layout); layout.addStretch(1)
-        self.scale_ui = ImageUpscaleScaleUI(layout, translate=self._tr)
+        self.scale_ui = ImageUpscaleScaleUI(layout, translate=self._tr,
+                                                 planner=getattr(self.backend, 'get_scale_plan', None))
         self.btn_run = ImageUpscaleProgressUI(); self.btn_run.setObjectName('runButton'); self.btn_run.setMinimumHeight(80); self.btn_run.clicked.connect(self._run); self.btn_run.setEnabled(False)
         self.btn_run.setProperty('orbitWhenDisabled', True)
         self.btn_run.setMouseTracking(True)
@@ -89,6 +90,15 @@ class ImageUpscaleUI(QFrame):
         self.retranslate_ui()
         QTimer.singleShot(0, self.refresh_models)
 
+    def _refresh_scales(self):
+        supported = getattr(self.backend, 'get_supported_scales', None)
+        if supported is not None:
+            self.scale_ui.set_scales(supported())
+
+    def _model_selected(self, name):
+        self.backend.set_active_model(name)
+        self._refresh_scales()
+
     def refresh_models(self):
         names = self.backend.get_model_names()
         current = self.backend.get_active_model_name()
@@ -97,6 +107,7 @@ class ImageUpscaleUI(QFrame):
         if current in names:
             self.combo_upscaler.setCurrentText(current)
         self.combo_upscaler.blockSignals(False)
+        self._refresh_scales()
         self.combo_upscaler.setEnabled(bool(names) and not (self._busy or self._paused))
         if not (self._busy or self._paused):
             self.show_status('' if names else self._tr('no_model'))
