@@ -111,22 +111,31 @@ vec3 amber(vec2 uv, vec2 size, vec3 l, vec3 n) {
     return c;
 }
 vec3 linen(vec2 uv, vec2 size, vec3 l, vec3 n) {
-    vec2 px = uv*size;
-    float pitch = 11.0;
-    float bend = (noise2(vec2(px.x/35.0,px.y/70.0))-0.5)*ubuf.chaos*2.0;
-    float cord = (px.x+bend)/pitch;
-    float x = fract(cord)*2.0-1.0;
-    float relief = sqrt(max(0.0,1.0-x*x));
-    float twist = sin(px.y*0.82+x*3.6+hash(vec2(floor(cord),9.0))*6.28);
-    float ply = 0.5+0.5*twist;
-    float fibre = noise2(vec2(px.x*1.6+px.y*0.55,px.y*0.22))-0.5;
-    float lint = (hash(floor(px))-0.5)*0.09;
-    vec3 fn = normalize(n+vec3(x*0.85,cos(px.y*0.82+x*3.6)*0.25,0));
-    float light = max(dot(fn,l),0.0);
-    vec3 c = vec3(0.69,0.61,0.46)*(0.40+0.63*light*ubuf.lightPower);
-    c *= (0.48+0.52*relief)*(0.77+0.23*ply);
-    c += vec3(fibre*0.14+lint)*ubuf.grainStrength;
-    return c;
+    vec2 p = uv*size;
+    // Independent thick, three-ply cords with deep longitudinal gaps.
+    float pitch = mix(19.0,29.0,ubuf.chaos);
+    float bend = (noise2(vec2(p.x/70.0,p.y/95.0))-0.5)*2.5*ubuf.chaos;
+    float row = (p.x+bend)/pitch;
+    float cord = floor(row);
+    float x = (fract(row)-0.5)*2.0;
+    float body = 1.0-smoothstep(0.86,0.96,abs(x));
+    float z = sqrt(max(0.0,1.0-pow(clamp(x/0.93,-1.0,1.0),2.0)));
+    float phi = asin(clamp(x/0.93,-1.0,1.0));
+    float twist = p.y*6.283185/(pitch*1.65)-phi*3.0
+                +hash(vec2(cord,12.0))*6.283185;
+    float strand = 0.5+0.5*cos(twist);
+    float groove = smoothstep(0.04,0.28,strand);
+    vec3 fn = normalize(vec3(x/0.93,0.23*sin(twist),max(0.12,z))
+                        +vec3(n.x*0.18,0,0));
+    float diffuse = max(dot(fn,l),0.0);
+    float fibers = noise2(vec2(phi*19.0+p.y*0.48,p.y*0.19));
+    float fine = hash(floor(p));
+    vec3 flax = mix(vec3(0.46,0.36,0.23),vec3(0.83,0.73,0.53),
+                    0.35+0.35*hash(vec2(cord,21.0))+0.2*strand);
+    vec3 c = flax*(0.25+0.83*diffuse*ubuf.lightPower)
+                  *(0.45+0.55*z)*(0.55+0.45*groove);
+    c += vec3((fibers-0.5)*0.075+(fine-0.5)*0.045)*ubuf.grainStrength;
+    return mix(vec3(0.075,0.055,0.035),c,body);
 }
 vec3 frost(vec2 uv, vec2 size, vec3 l, vec3 n) {
     vec2 p = uv*size;
@@ -143,6 +152,169 @@ vec3 frost(vec2 uv, vec2 size, vec3 l, vec3 n) {
     c += vec3((fine-0.5)*0.18+ice*0.09)*ubuf.grainStrength;
     return c;
 }
+
+// Shared height-to-normal approximation. Derivatives are in screen pixels.
+// Grain intensity controls micro-relief; curvature controls larger relief.
+vec3 reliefNormal(vec3 n, float height, float strength) {
+    return normalize(n + vec3(-dFdx(height)*strength,-dFdy(height)*strength,0.0));
+}
+float lambert(vec3 n, vec3 l) {
+    return max(dot(n,l),0.0);
+}
+float gloss(vec3 n, vec3 l, float exponent) {
+    return pow(max(dot(n,normalize(l+vec3(0,0,1))),0.0),exponent);
+}
+vec3 heatSteel(vec2 uv, vec2 size, vec3 l, vec3 n, float grain) {
+    // Smooth oxide-thickness bands; interference-inspired color, not paint.
+    vec2 p = uv*size/140.0;
+    float oxide = 0.12+0.54*uv.y+0.19*uv.x+
+          (fbm(p*1.8)-0.5)*0.44*ubuf.chaos;
+    float view = max(dot(n,vec3(0,0,1)),0.0);
+    float t = clamp(oxide+0.09*(1.0-view),0.0,1.0);
+    vec3 tint = mix(vec3(0.68,0.48,0.20),vec3(0.57,0.23,0.13),smoothstep(0.12,0.32,t));
+    tint = mix(tint,vec3(0.38,0.15,0.48),smoothstep(0.30,0.48,t));
+    tint = mix(tint,vec3(0.10,0.26,0.66),smoothstep(0.46,0.65,t));
+    tint = mix(tint,vec3(0.12,0.55,0.53),smoothstep(0.64,0.87,t));
+    vec3 steel = mix(vec3(0.29,0.31,0.34),tint,0.78);
+    float shine = gloss(n,l,mix(70.0,6.0,ubuf.roughness));
+    return steel*(0.32+0.80*lambert(n,l)*ubuf.lightPower)
+         +mix(tint,vec3(0.90),0.65)*shine*0.42*ubuf.lightPower
+         +vec3(grain*ubuf.grainStrength*0.55);
+}
+vec3 carbon(vec2 uv, vec2 size, vec3 l, vec3 n) {
+    // 2x2 twill weave with directional filament reflections.
+    vec2 p=uv*size/mix(8.0,15.0,ubuf.chaos);
+    vec2 cell=floor(p), f=fract(p);
+    float vertical=step(2.0,mod(cell.x+cell.y,4.0));
+    float crosswise=mix(f.y,f.x,vertical);
+    float along=mix(f.x,f.y,vertical);
+    float x=crosswise*2.0-1.0;
+    float z=sqrt(max(0.0,1.0-x*x));
+    float gap=smoothstep(0.025,0.10,min(crosswise,1.0-crosswise));
+    float fibers=0.5+0.5*cos(crosswise*6.283185*7.0);
+    float joints=smoothstep(0.0,0.09,min(along,1.0-along));
+    vec3 fn=normalize(n+vec3(vertical*x*0.85,(1.0-vertical)*x*0.85,0.0));
+    float refl=gloss(fn,l,mix(45.0,7.0,ubuf.roughness));
+    vec3 c=vec3(0.095,0.103,0.115)*(0.55+0.45*z)
+          *(0.55+0.6*lambert(fn,l)*ubuf.lightPower);
+    c+=vec3(0.34,0.37,0.40)*refl*ubuf.lightPower*(0.45+0.55*fibers);
+    c+=vec3((fibers-0.5)*0.035)*ubuf.grainStrength;
+    return mix(vec3(0.025),c,gap*(0.76+0.24*joints));
+}
+vec3 agedWood(vec2 uv, vec2 size, vec3 l, vec3 n) {
+    vec2 p=uv*size;
+    vec2 q=vec2(p.x/28.0,p.y/160.0);
+    float warp=fbm(q*1.2)*3.2*ubuf.chaos;
+    float knots=fbm(vec2(p.x/46.0,p.y/85.0)+12.0);
+    float rings=0.5+0.5*sin((q.x+warp+knots*0.7)*6.283185);
+    float latewood=pow(rings,10.0);
+    float fissure=smoothstep(0.78,0.93,noise2(vec2(p.x/2.5+warp,p.y/68.0)));
+    float grain=noise2(vec2(p.x/1.6+warp,p.y/27.0));
+    float relief=(latewood*0.45+fissure*0.8)*ubuf.grainStrength;
+    vec3 fn=reliefNormal(n,-relief,2.4);
+    vec3 c=mix(vec3(0.22,0.125,0.062),vec3(0.56,0.39,0.23),0.35+0.5*knots);
+    c*=1.0-0.34*latewood-0.53*fissure;
+    c+=vec3((grain-0.5)*0.10)*ubuf.grainStrength;
+    return c*(0.46+0.65*lambert(fn,l)*ubuf.lightPower)
+        +vec3(0.06)*gloss(fn,l,9.0)*ubuf.lightPower;
+}
+vec3 marble(vec2 uv, vec2 size, vec3 l, vec3 n) {
+    vec2 p=uv*size/100.0;
+    float warp=fbm(p*1.4+vec2(fbm(p),fbm(p+11.0))*2.5);
+    float line=p.x*0.78+p.y*0.42+warp*2.3*ubuf.chaos;
+    float v=abs(sin(line*3.141593));
+    float veins=1.0-smoothstep(0.025,0.17,v);
+    float feather=1.0-smoothstep(0.08,0.45,v);
+    float cloud=fbm(p*2.5+4.0);
+    vec3 c=mix(vec3(0.52,0.55,0.56),vec3(0.91,0.88,0.82),cloud);
+    c=mix(c,vec3(0.27,0.30,0.32),feather*0.30);
+    c=mix(c,vec3(0.11,0.14,0.16),clamp(veins*ubuf.grainStrength*0.85,0.0,1.0));
+    return c*(0.54+0.55*lambert(n,l)*ubuf.lightPower)
+         +vec3(0.25)*gloss(n,l,mix(80.0,12.0,ubuf.roughness))*ubuf.lightPower;
+}
+// Voronoi mineral grains with irregular polygonal boundaries.
+vec3 mineralCell(vec2 p) {
+    vec2 cell=floor(p), f=fract(p);
+    float first=10.0, second=10.0, mineral=0.0;
+    for(int y=-1;y<=1;++y) {
+        for(int x=-1;x<=1;++x) {
+            vec2 k=vec2(float(x),float(y));
+            vec2 id=cell+k;
+            vec2 seed=vec2(hash(id+9.0),hash(id+37.0));
+            vec2 r=k+mix(vec2(0.5),seed,0.83)-f;
+            float d=dot(r,r);
+            if(d<first) { second=first; first=d; mineral=hash(id+71.0); }
+            else if(d<second) { second=d; }
+        }
+    }
+    return vec3(sqrt(first),sqrt(second)-sqrt(first),mineral);
+}
+vec3 granite(vec2 uv, vec2 size, vec3 l, vec3 n) {
+    vec2 p=uv*size/mix(5.0,11.0,ubuf.chaos);
+    vec3 cell=mineralCell(p);
+    vec3 c=cell.z<0.24?vec3(0.10,0.11,0.12):
+          (cell.z<0.55?vec3(0.55,0.51,0.47):
+          (cell.z<0.77?vec3(0.77,0.67,0.59):vec3(0.83,0.84,0.81)));
+    float micro=noise2(p*8.0);
+    c*=0.80+0.27*micro;
+    c*=0.76+0.24*smoothstep(0.0,0.10,cell.y);
+    vec3 fn=reliefNormal(n,micro,0.48*ubuf.grainStrength);
+    float sparkle=step(0.72,cell.z)*pow(micro,9.0);
+    return c*(0.43+0.68*lambert(fn,l)*ubuf.lightPower)
+         +vec3(0.30)*sparkle*gloss(fn,l,12.0)*ubuf.lightPower;
+}
+vec3 volcanic(vec2 uv, vec2 size, vec3 l, vec3 n, float andesite) {
+    vec2 p=uv*size;
+    float coarse=fbm(p/23.0);
+    float fine=noise2(p/2.0);
+    float pits=1.0-smoothstep(0.12,0.34,mineralCell(p/8.0).x);
+    float feldspar=smoothstep(0.73,0.87,noise2(p/3.5+22.0));
+    float relief=coarse*1.4+fine*0.42-pits*0.75*(1.0-andesite*0.65);
+    vec3 fn=reliefNormal(n,relief,1.8*ubuf.grainStrength);
+    vec3 dark=mix(vec3(0.085,0.093,0.101),vec3(0.28,0.29,0.28),andesite);
+    vec3 pale=mix(vec3(0.27,0.28,0.29),vec3(0.48,0.47,0.43),andesite);
+    vec3 c=mix(dark,pale,coarse);
+    c*=1.0-pits*0.46*(1.0-andesite*0.70);
+    c+=vec3(0.22,0.21,0.19)*feldspar*andesite*ubuf.grainStrength;
+    return c*(0.40+0.77*lambert(fn,l)*ubuf.lightPower);
+}
+vec3 roughTitanium(vec2 uv, vec2 size, vec3 l, vec3 n) {
+    vec2 p=uv*size;
+    float pits=1.0-smoothstep(0.1,0.42,mineralCell(p/5.5).x);
+    float noise=fbm(p/3.1);
+    float relief=noise*0.85-pits*0.65;
+    vec3 fn=reliefNormal(n,relief,2.1*ubuf.grainStrength);
+    vec3 c=mix(vec3(0.27,0.30,0.34),vec3(0.60,0.63,0.66),noise);
+    c*=1.0-0.25*pits;
+    return c*(0.38+0.65*lambert(fn,l)*ubuf.lightPower)
+        +vec3(0.36,0.39,0.43)*gloss(fn,l,mix(34.0,5.0,ubuf.roughness))*ubuf.lightPower;
+}
+float duneHeight(vec2 p) {
+    // Rounded asymmetric dunes, with small wind ripples over their crests.
+    float bend=fbm(p*0.70+vec2(4.0,9.0));
+    float phase=p.y*2.8+p.x*0.67+bend*3.1*ubuf.chaos;
+    float ridge=0.5+0.5*sin(phase+0.28*sin(phase));
+    float dune=pow(ridge,1.65)*(0.60+0.40*fbm(p*0.47));
+    float ripple=0.5+0.5*sin(phase*7.5+fbm(p*3.0)*1.6);
+    return dune*mix(0.40,2.4,ubuf.curvature)+ripple*0.085;
+}
+vec3 brickDesert(vec2 uv, vec2 size, vec3 l, vec3 n) {
+    vec2 px=uv*size;
+    vec2 p=px/mix(20.0,48.0,ubuf.chaos);
+    float height=duneHeight(p);
+    vec3 fn=reliefNormal(normalize(mix(vec3(0,0,1),n,0.25)),height,12.0);
+    float dust=hash(floor(px));
+    float micro=noise2(px*0.7);
+    float hue=fbm(p*1.3);
+    vec3 c=mix(vec3(0.45,0.14,0.075),vec3(0.82,0.38,0.22),hue);
+    c+=vec3(0.16,0.085,0.045)*(dust-0.5)*ubuf.grainStrength;
+    c*=0.88+0.24*micro;
+    float diffuse=lambert(fn,l);
+    // Matte granular surface: no specular term.
+    return c*(0.30+0.86*diffuse*ubuf.lightPower)
+        *(0.84+0.16*smoothstep(0.05,0.65,height));
+}
+
 void main() {
     vec2 uv = qt_TexCoord0;
     vec2 size = max(ubuf.panelSize, vec2(1));
@@ -180,8 +352,26 @@ void main() {
         col = amber(uv,size,l,n);
     else if (ubuf.materialMode > 3.5 && ubuf.materialMode < 4.5)
         col = linen(uv,size,l,n);
-    else if (ubuf.materialMode > 4.5)
+    else if (ubuf.materialMode > 4.5 && ubuf.materialMode < 5.5)
         col = frost(uv,size,l,n);
+    else if (ubuf.materialMode < 6.5 && ubuf.materialMode > 5.5)
+        col = heatSteel(uv,size,l,n,grain);
+    else if (ubuf.materialMode > 6.5 && ubuf.materialMode < 7.5)
+        col = carbon(uv,size,l,n);
+    else if (ubuf.materialMode > 7.5 && ubuf.materialMode < 8.5)
+        col = agedWood(uv,size,l,n);
+    else if (ubuf.materialMode > 8.5 && ubuf.materialMode < 9.5)
+        col = marble(uv,size,l,n);
+    else if (ubuf.materialMode > 9.5 && ubuf.materialMode < 10.5)
+        col = granite(uv,size,l,n);
+    else if (ubuf.materialMode > 10.5 && ubuf.materialMode < 11.5)
+        col = volcanic(uv,size,l,n,0.0);
+    else if (ubuf.materialMode > 11.5 && ubuf.materialMode < 12.5)
+        col = roughTitanium(uv,size,l,n);
+    else if (ubuf.materialMode > 12.5 && ubuf.materialMode < 13.5)
+        col = volcanic(uv,size,l,n,1.0);
+    else if (ubuf.materialMode > 13.5)
+        col = brickDesert(uv,size,l,n);
     col *= 1.0 - 0.14*pow(abs(uv.x*2.0-1.0),5.0)*ubuf.curvature;
     col = clamp(col,0.0,1.0);
     float alpha = coverage*ubuf.qt_Opacity;
