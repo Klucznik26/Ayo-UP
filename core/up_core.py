@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, Qt, Signal, Slot
 from core.up_batch_worker_logic import BatchThreadLogic
 from core.up_image_upscale_logic import ImageUpscaleLogic
 from core.up_session_logic import UpSessionLogic
+from core.up_scale_planner import TARGET_SCALES
 
 
 class UpCore(QObject):
@@ -99,7 +100,7 @@ class UpCore(QObject):
     @Slot(int, str)
     def start(self, scale, output_dir):
         state = self.state()
-        if self.busy or self.paused or not state.is_ready_to_run or not output_dir or scale not in (2, 4):
+        if self.busy or self.paused or not state.is_ready_to_run or not output_dir or scale not in TARGET_SCALES:
             return False
         self._errors = []
         self._results.clear()
@@ -192,6 +193,8 @@ class UpCore(QObject):
         """Do not destroy a running worker; host can defer close until finished."""
         return not self.busy
 
+    get_supported_scales = staticmethod(ImageUpscaleLogic.get_supported_scales)
+    get_scale_plan = staticmethod(ImageUpscaleLogic.get_scale_plan)
     get_model_names = staticmethod(ImageUpscaleLogic.get_model_names)
     get_active_model_name = staticmethod(ImageUpscaleLogic.get_active_model_name)
     @Slot(str)
