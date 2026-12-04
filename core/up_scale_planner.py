@@ -62,6 +62,12 @@ def detect_profile(engine_bin: Path, model_dir: Path) -> ModelProfile:
                      "realesrnet-x4plus", "esrgan-x4"):
             if _pair(model_dir, name):
                 return ModelProfile((4,), ("-n", name))
+    elif engine == "upscayl-bin":
+        # Explicit known weight names only; arbitrary filenames do not prove scale.
+        for name, scale in (("4xLSDIR", 4), ("4xLSDIRPlus", 4),
+                            ("spanx2_ch52", 2), ("spanx4_ch52", 4)):
+            if _pair(model_dir, name):
+                return ModelProfile((scale,), ("-n", name))
     raise RuntimeError(f"No recognized paired upscaling weights in {model_dir}")
 
 
