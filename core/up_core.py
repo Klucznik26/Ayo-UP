@@ -18,6 +18,7 @@ class UpCore(QObject):
     item_started = Signal(int, int, str)
     item_finished = Signal(int, int, str, str, str)
     batch_finished = Signal(list)
+    run_state_changed = Signal()  # running / stopping / paused / idle
     model_changed = Signal(object)   # updated readiness / UpSessionState
 
     def __init__(self, parent=None):
@@ -27,10 +28,24 @@ class UpCore(QObject):
         self._errors = []
         self._results = {}
         self.progress = (0, 0)
+        self._job_paths = []
+        self._job_scale = 2
+        self._job_output_dir = ''
+        self._job_model = None
+        self._paused = False
+        self._stopping = False
 
     @property
     def busy(self):
         return self._thread is not None
+
+    @property
+    def paused(self):
+        return self._paused
+
+    @property
+    def stopping(self):
+        return self._stopping
 
     @property
     def sort_mode(self):
@@ -51,10 +66,14 @@ class UpCore(QObject):
         if self.busy or not self.session.load_paths(paths):
             return False
         self._results.clear()
+        self._errors = []
+        self._paused = False
+        self._job_paths = []
         self.progress = (0, 0)
         state = self.state()
         self.queue_changed.emit(state, False)
         self.selection_changed.emit(state)
+        self.run_state_changed.emit()
         return True
 
     @Slot()
@@ -80,19 +99,55 @@ class UpCore(QObject):
     @Slot(int, str)
     def start(self, scale, output_dir):
         state = self.state()
-        if self.busy or not state.is_ready_to_run or not output_dir or scale not in (2, 4):
+        if self.busy or self.paused or not state.is_ready_to_run or not output_dir or scale not in (2, 4):
             return False
         self._errors = []
-        self.progress = (0, len(state.input_files))
-        thread = BatchThreadLogic(state.input_files, output_dir, scale, self)
+        self._results.clear()
+        self.session.output_files.clear()
+        self._job_paths = list(state.input_files)
+        self._job_scale = scale
+        self._job_output_dir = output_dir
+        self._job_model = self.get_active_model_name()
+        self.progress = (0, len(self._job_paths))
+        self.queue_changed.emit(self.state(), False)
+        return self._launch_remaining()
+
+    @Slot()
+    def request_stop(self):
+        if not self.busy or self.stopping:
+            return False
+        self._stopping = True
+        self._thread.request_stop()
+        self.run_state_changed.emit()
+        return True
+
+    @Slot()
+    def resume(self):
+        if self.busy or not self.paused or not self.state().is_ready_to_run:
+            return False
+        if self.get_active_model_name() != self._job_model:
+            return False
+        return self._launch_remaining()
+
+    def _launch_remaining(self):
+        offset, total = self.progress
+        if offset >= total:
+            return False
+        thread = BatchThreadLogic(
+            self._job_paths[offset:], self._job_output_dir, self._job_scale, self,
+            offset=offset, total=total,
+        )
         self._thread = thread
+        self._paused = False
+        self._stopping = False
         queued = Qt.ConnectionType.QueuedConnection
         thread.item_started.connect(self._on_item_started, queued)
         thread.item_finished.connect(self._on_item_finished, queued)
         thread.batch_result.connect(self._on_worker_finished, queued)
         thread.finished.connect(self._on_thread_finished, queued)
         self.busy_changed.emit(True)
-        self.batch_started.emit(len(state.input_files))
+        self.run_state_changed.emit()
+        self.batch_started.emit(total)
         thread.start()
         return True
 
@@ -111,7 +166,7 @@ class UpCore(QObject):
 
     @Slot(list)
     def _on_worker_finished(self, errors):
-        self._errors = list(errors)
+        self._errors.extend(errors)
 
     @Slot()
     def _on_thread_finished(self):
@@ -122,10 +177,15 @@ class UpCore(QObject):
             return
         thread.wait()
         self._thread = None
+        self._paused = thread.stop_requested and self.progress[0] < self.progress[1]
+        self._stopping = False
         thread.deleteLater()
-        errors = self._errors
-        self._errors = []
+        errors = list(self._errors)
+        if not self._paused:
+            self._job_paths = []
+            self._errors = []
         self.busy_changed.emit(False)
+        self.run_state_changed.emit()
         self.batch_finished.emit(errors)
 
     def can_close(self):
@@ -136,14 +196,14 @@ class UpCore(QObject):
     get_active_model_name = staticmethod(ImageUpscaleLogic.get_active_model_name)
     @Slot(str)
     def set_active_model(self, name):
-        if self.busy or not name:
+        if self.busy or self.paused or not name:
             return
         ImageUpscaleLogic.set_active_model(name)
         self.model_changed.emit(self.state())
 
     def install_model(self, zip_path):
-        if self.busy:
-            raise RuntimeError('Cannot install a model while processing')
+        if self.busy or self.paused:
+            raise RuntimeError('Cannot install a model during an active or paused job')
         name = ImageUpscaleLogic.install_model(zip_path)
         self.model_changed.emit(self.state())
         return name
