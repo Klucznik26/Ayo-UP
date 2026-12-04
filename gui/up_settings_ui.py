@@ -29,11 +29,6 @@ class SettingsUI(QFrame):
         for button in (self.btn_logo, self.btn_lang, self.btn_theme, self.btn_close):
             button.setCursor(Qt.PointingHandCursor)
             button.setFixedSize(44, 44)
-            btn_shadow = QGraphicsDropShadowEffect(button)
-            btn_shadow.setBlurRadius(20)
-            btn_shadow.setOffset(0, 0)
-            btn_shadow.setColor(QColor(4, 227, 138, 0)) # Szmaragdowy neon (domyślnie przezroczysty)
-            button.setGraphicsEffect(btn_shadow)
             button.installEventFilter(self)
         self.btn_logo.clicked.connect(self._open_info)
         self.btn_lang.clicked.connect(self._open_language_selector)
@@ -63,7 +58,7 @@ class SettingsUI(QFrame):
             return
         self._carbon_background = view
         # A QWidget graphics effect over a Quick render target is not reliable.
-        # Keep the existing per-button hover effects, but remove the panel effect.
+        # Remove the panel effect; the silver orbit is drawn on the buttons.
         self.setGraphicsEffect(None)
         view.setGeometry(self.rect())
         view.lower()
@@ -100,25 +95,17 @@ class SettingsUI(QFrame):
             view.setGeometry(self.rect())
 
     def eventFilter(self, obj, event):
-        # Animacja powiększania i świecenia po najechaniu myszką
+        # Icon enlargement; the shared silver orbit supplies hover lighting.
         if event.type() == QEvent.Enter:
             if obj in (self.btn_lang, self.btn_theme, self.btn_close):
                 obj.setIconSize(QSize(35, 35)) # Powiększenie z 32 na 35 (ok. 10%)
-                if obj.graphicsEffect():
-                    obj.graphicsEffect().setColor(QColor(4, 227, 138, 180))
             elif obj == self.btn_logo:
                 obj.setIconSize(QSize(43, 43)) # Powiększenie z 39 na 43 (ok. 10%)
-                if obj.graphicsEffect():
-                    obj.graphicsEffect().setColor(QColor(4, 227, 138, 180))
         elif event.type() == QEvent.Leave:
             if obj in (self.btn_lang, self.btn_theme, self.btn_close):
                 obj.setIconSize(QSize(32, 32)) # Powrót do pierwotnego rozmiaru
-                if obj.graphicsEffect():
-                    obj.graphicsEffect().setColor(QColor(4, 227, 138, 0))
             elif obj == self.btn_logo:
                 obj.setIconSize(QSize(39, 39)) # Powrót do pierwotnego rozmiaru
-                if obj.graphicsEffect():
-                    obj.graphicsEffect().setColor(QColor(4, 227, 138, 0))
         return super().eventFilter(obj, event)
 
     def _load_icons(self):
