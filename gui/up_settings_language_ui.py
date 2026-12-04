@@ -1,12 +1,13 @@
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPen
+from PySide6.QtCore import QByteArray, QEasingCurve, QPointF, QRectF, Qt, Signal, QVariantAnimation
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QRadialGradient
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from core.up_settings_language_preview_logic import DEFAULT_ROOT_STYLE
+from core.up_theme_selector_logic import ThemeSelectorLogic
+from gui.up_file_dialog_ui import FileDialogTitleBar, _color
 from core.up_settings_logic import SettingsLogic
 tr = SettingsLogic.tr
 
@@ -124,76 +125,160 @@ _GLOBE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
 
 
 class SettingsLanguageOptionUI(QPushButton):
+    """A polished glass cabochon with vector flag beneath the dome."""
     hovered = Signal(str, str, str)
     left = Signal()
 
-    def __init__(self, flag, native_name, code, parent=None, flag_svg=None):
+    def __init__(self, flag, native_name, code, parent=None, flag_svg=None,
+                 accent=None, selected=False):
         super().__init__("", parent)
         self.flag = flag
         self.native_name = native_name
         self.code = code
         self._flag_renderer = QSvgRenderer(QByteArray((flag_svg or '').encode('utf-8')), self)
+        self._accent = QColor(accent or "#04D9A0")
+        self._selected = selected
+        self._hovered = False
+        self._progress = 0.0
+        self._light = QPointF(-0.38, -0.50)
         self.setAccessibleName(native_name)
         self.setToolTip(native_name)
-        self._hovered = False
-        self._tile_size = 56
-        self._normal_font_px = 46
-        self._hover_font_px = 60
         self.setFixedSize(72, 72)
         self.setFlat(True)
         self.setStyleSheet("background: transparent; border: none;")
         self.setCursor(Qt.PointingHandCursor)
+        self.setMouseTracking(True)
+        self._animation = QVariantAnimation(self)
+        self._animation.setDuration(150)
+        self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._animation.valueChanged.connect(self._animate)
+
+    def _animate(self, value):
+        self._progress = float(value)
+        self.update()
+
+    def _animate_to(self, end):
+        self._animation.stop()
+        self._animation.setStartValue(self._progress)
+        self._animation.setEndValue(float(end))
+        self._animation.start()
 
     def enterEvent(self, event):
         self._hovered = True
-        self.raise_()
-        self.update()
+        self._animate_to(1.0)
         self.hovered.emit(self.flag, self.native_name, self.code)
         super().enterEvent(event)
 
     def leaveEvent(self, event):
         self._hovered = False
-        self.update()
+        self._light = QPointF(-0.38, -0.50)
+        self._animate_to(0.0)
         self.left.emit()
         super().leaveEvent(event)
+
+    def mouseMoveEvent(self, event):
+        p = event.position()
+        self._light = QPointF(
+            max(-0.75, min(0.75, (p.x() - self.width()/2) / 30)),
+            max(-0.75, min(0.75, (p.y() - self.height()/2) / 30)),
+        )
+        self.update()
+        super().mouseMoveEvent(event)
 
     def paintEvent(self, event):
         painter = QPainter(self)
         try:
-            painter.setRenderHint(QPainter.Antialiasing, True)
-            if self.code == "isv":
-                tile_color = QColor(4, 227, 138, 80 if self._hovered else 40)
-                border_color = QColor(4, 227, 138, 190 if self._hovered else 148)
-            else:
-                tile_color = QColor(255, 255, 255, 80 if self._hovered else 62)
-                border_color = QColor(255, 255, 255, 190 if self._hovered else 148)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            t = self._progress
+            r = 26.0 + 5.0*t - (1.0 if self.isDown() else 0.0)
+            center = QPointF(self.width()/2, self.height()/2 - t*1.7)
+            x, y = center.x(), center.y()
+            dome = QRectF(x-r, y-r, 2*r, 2*r)
 
-            x = (self.width() - self._tile_size) // 2
-            y = (self.height() - self._tile_size) // 2
-            tile_rect = self.rect().adjusted(
-                x,
-                y,
-                -(self.width() - self._tile_size - x),
-                -(self.height() - self._tile_size - y),
-            )
+            # Dark seat and a restrained illuminated rim, outside the glass.
+            shadow = QRadialGradient(QPointF(x, y+2), r+5)
+            shadow.setColorAt(0.0, QColor(0,0,0,0))
+            shadow.setColorAt(0.78, QColor(0,0,0,125))
+            shadow.setColorAt(1.0, QColor(0,0,0,0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(shadow)
+            painter.drawEllipse(QPointF(x,y+2), r+5, r+5)
 
-            painter.setBrush(tile_color)
-            painter.setPen(QPen(border_color, 1))
-            painter.drawRoundedRect(tile_rect, 12, 12)
+            rim = QLinearGradient(x-r,y-r,x+r,y+r)
+            rim.setColorAt(0.0, QColor("#c1cbd0"))
+            rim.setColorAt(0.4, QColor("#576262"))
+            rim.setColorAt(0.73, QColor("#26302f"))
+            rim.setColorAt(1.0, QColor("#84908d"))
+            painter.setBrush(rim)
+            painter.drawEllipse(center, r+2.0, r+2.0)
 
+            # Clip flag to the circular face. SVG is drawn directly at display
+            # resolution; no emoji, scaling of raster flags, or GPU context.
+            painter.save()
+            clip = QPainterPath()
+            clip.addEllipse(dome)
+            painter.setClipPath(clip)
+            painter.fillRect(dome, QColor("#182423"))
             if self._flag_renderer.isValid():
-                width = 60.0 if self._hovered else 47.0
-                height = width if self.code == "isv" else width * 0.75
-                target = QRectF((self.width() - width) / 2,
-                                (self.height() - height) / 2, width, height)
-                self._flag_renderer.render(painter, target)
+                aspect = 1.0 if self.code == "isv" else 4.0/3.0
+                width = 2*r*aspect
+                self._flag_renderer.render(painter, QRectF(x-width/2, y-r, width, 2*r))
             else:
                 font = QFont(self.font())
-                font.setPixelSize(21 if self._hovered else 18)
+                font.setPixelSize(18)
                 font.setBold(True)
                 painter.setFont(font)
                 painter.setPen(QColor("#F2F4F3"))
-                painter.drawText(self.rect(), Qt.AlignCenter, self.code.upper())
+                painter.drawText(dome, Qt.AlignmentFlag.AlignCenter, self.code.upper())
+
+            # Transparent curved lens: graduated shading on the perimeter,
+            # a broad moving reflection and a narrow soft upper highlight.
+            edge = QRadialGradient(center, r)
+            edge.setColorAt(0.0, QColor(0,0,0,0))
+            edge.setColorAt(0.57, QColor(0,0,0,0))
+            edge.setColorAt(0.84, QColor(0,0,0,38))
+            edge.setColorAt(1.0, QColor(0,0,0,158))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(edge)
+            painter.drawEllipse(dome)
+
+            shade = QLinearGradient(x,y-r,x,y+r)
+            shade.setColorAt(0.0, QColor(255,255,255,43))
+            shade.setColorAt(0.38, QColor(255,255,255,8))
+            shade.setColorAt(0.62, QColor(0,0,0,0))
+            shade.setColorAt(1.0, QColor(0,0,0,92))
+            painter.setBrush(shade)
+            painter.drawEllipse(dome)
+
+            light = QPointF(x + self._light.x()*r, y + self._light.y()*r)
+            reflect = QRadialGradient(light, r*0.9)
+            reflect.setColorAt(0.0, QColor(255,255,255,int(90+38*t)))
+            reflect.setColorAt(0.34, QColor(255,255,255,38))
+            reflect.setColorAt(1.0, QColor(255,255,255,0))
+            painter.setBrush(reflect)
+            painter.drawEllipse(dome)
+
+            painter.save()
+            painter.translate(light)
+            painter.rotate(-23)
+            glint_rect = QRectF(-r*0.38, -r*0.13, r*0.76, r*0.26)
+            glint = QLinearGradient(0, glint_rect.top(), 0, glint_rect.bottom())
+            glint.setColorAt(0.0, QColor(255,255,255,120))
+            glint.setColorAt(1.0, QColor(255,255,255,0))
+            painter.setBrush(glint)
+            painter.drawEllipse(glint_rect)
+            painter.restore()
+            painter.restore()
+
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            ring = QColor(self._accent)
+            if self._selected or self.hasFocus() or t > 0.01:
+                ring.setAlpha(int(205 if self._selected or self.hasFocus() else 200*t))
+                painter.setPen(QPen(ring, 1.9))
+            else:
+                painter.setPen(QPen(QColor(210,225,222,70), 0.8))
+            painter.drawEllipse(center, r+2.1, r+2.1)
         finally:
             painter.end()
 
@@ -203,42 +288,59 @@ class SettingsLanguageUI(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
-        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
+        self.setWindowTitle(tr('select_language_title').rstrip(':'))
         self.setModal(True)
-        self.setMinimumSize(670, 620)
+        self.setMinimumSize(645, 650)
+        self.setObjectName("ayoLanguageDialog")
 
+        theme = ThemeSelectorLogic.get_theme()
+        palette = self.palette()
+        normal = _color(theme['icon_color'], palette, QPalette.ColorRole.WindowText)
+        if theme['name'] == 'emerald':
+            normal = QColor("#B7BEC4")
+        active = _color(theme['title'], palette, QPalette.ColorRole.WindowText)
+        selected = _color(theme['selection_text'], palette, QPalette.ColorRole.HighlightedText)
+        disabled = _color(theme['text_muted'], palette, QPalette.ColorRole.Mid)
+        accent = _color(theme['accent'], palette, QPalette.ColorRole.Highlight)
+
+        self.setStyleSheet(
+            f"QDialog#ayoLanguageDialog {{ background: {theme['bg_main']};"
+            f" border: 1px solid {theme['border']}; }}"
+        )
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+        layout.addWidget(FileDialogTitleBar(
+            self, theme, normal, active, selected, disabled,
+            emblem_shape='<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+        ))
+
         self.main_container = QWidget(self)
         self.main_container.setObjectName('languageSelectorRoot')
-        self.main_container.setStyleSheet(DEFAULT_ROOT_STYLE)
+        self.main_container.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.main_container.setStyleSheet(
+            f"QWidget#languageSelectorRoot {{ background: {theme['bg_main']}; border: none; }}"
+        )
         layout.addWidget(self.main_container)
         container_layout = QVBoxLayout(self.main_container)
-        container_layout.setContentsMargins(20, 20, 20, 20)
-
-        top_bar = QHBoxLayout()
-        top_bar.addStretch()
-        self.btn_close = QPushButton('✕')
-        self.btn_close.setFixedSize(30, 30)
-        self.btn_close.clicked.connect(self.reject)
-        self.btn_close.setStyleSheet(
-            "QPushButton { color: white; background: transparent; border: none; border-radius: 10px; font-size: 16px; }"
-            "QPushButton:hover { background: rgba(4, 227, 138, 0.14); }"
-        )
-        top_bar.addWidget(self.btn_close)
-        container_layout.addLayout(top_bar)
+        container_layout.setContentsMargins(16, 12, 16, 16)
+        container_layout.setSpacing(8)
 
         self.info_label = QLabel(" ")
-        self.info_label.setAlignment(Qt.AlignCenter)
+        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.info_label.setMinimumHeight(44)
         self.info_label.setStyleSheet(
-            "font-size: 18px; font-weight: normal; color: palette(text); "
-            "padding: 10px 14px; "
-            "background-color: rgba(255, 255, 255, 0.32); "
-            "border: 1px solid rgba(255, 255, 255, 0.58); "
-            "border-radius: 12px;"
+            f"font-size: 16px; font-weight: 500; color: {theme['text']}; "
+            f"background: {theme['field_alt_bg']}; border: 1px solid {theme['border']}; "
+            "border-radius: 9px; padding: 6px 12px;"
         )
         container_layout.addWidget(self.info_label)
+        self._current_code = SettingsLogic.get_language()
+        self._current_label = next(
+            ((flag, native_name, code) for code, native_name, flag in LANGUAGES
+             if code == self._current_code), None
+        )
 
         grid_widget = QWidget()
         grid_layout = QGridLayout(grid_widget)
@@ -250,20 +352,21 @@ class SettingsLanguageUI(QDialog):
             row = i // columns
             col = i % columns
             svg = _GLOBE_SVG if code == 'isv' else flag_svgs.get(_flag_country(flag))
-            btn = SettingsLanguageOptionUI(flag, native_name, code, flag_svg=svg)
+            btn = SettingsLanguageOptionUI(flag, native_name, code, flag_svg=svg,
+                                           accent=accent, selected=(code == self._current_code))
             btn.clicked.connect(lambda _checked=False, c=code: (self.language_selected.emit(c), self.accept()))
             btn.hovered.connect(self.on_hover)
             btn.left.connect(self.on_leave)
             grid_layout.addWidget(btn, row, col)
 
         container_layout.addWidget(grid_widget)
+        self.on_leave()
 
     def on_hover(self, _flag, native_name, _code):
         code = _code
         key = f"lang_{code}"
         localized_name = tr(key)
         safe_native_name = SAFE_NATIVE_LABELS.get(code, native_name)
-        self.main_container.setStyleSheet(DEFAULT_ROOT_STYLE)
 
         if localized_name == key:
             current_lang = SettingsLogic.get_language()
@@ -278,15 +381,7 @@ class SettingsLanguageUI(QDialog):
             self.info_label.setText(f"{safe_native_name} — {localized_name}")
 
     def on_leave(self):
-        self.info_label.setText(" ")
-        self.main_container.setStyleSheet(DEFAULT_ROOT_STYLE)
-
-    def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.LeftButton:
-            self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            event.accept()
-
-    def mouseMoveEvent(self, event: QMouseEvent):
-        if event.buttons() == Qt.LeftButton and hasattr(self, '_drag_pos'):
-            self.move(event.globalPosition().toPoint() - self._drag_pos)
-            event.accept()
+        if self._current_label:
+            self.on_hover(*self._current_label)
+        else:
+            self.info_label.setText(" ")
