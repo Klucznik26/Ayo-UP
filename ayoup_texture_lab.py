@@ -33,13 +33,27 @@ def texture(path, material, width=120, height=1320):
     kind, rgb = material
     rng = random.Random(391)
     raw = bytearray(width * height * 3)
+    # Vertical brushed grain and asymmetric cylindrical lighting.
+    column_grain = [rng.gauss(0, 3.8) + 1.8 * math.sin(x * .42)
+                    + 1.1 * math.sin(x * 1.17) for x in range(width)]
+    metal_profile = []
+    for x in range(width):
+        u = x / max(1, width - 1)
+        t = 2 * u - 1
+        cylinder = 26 * (1 - t*t) - 7 * abs(t)**1.7
+        specular = 8 * math.exp(-((u - .34) / .11)**2)
+        bevel = -5 if x < 2 or x > width - 3 else 0
+        metal_profile.append(column_grain[x] + cylinder + specular + bevel)
+
     pos = 0
     for y in range(height):
-        grain = rng.gauss(0, 4.7) + 2.0 * math.sin(y * .67)
+        v = y / max(1, height - 1)
         for x in range(width):
-            u = x / (width - 1)
+            u = x / max(1, width - 1)
             if kind == 'metal':
-                delta = grain + rng.gauss(0, 1.15) + 12 * math.sin(math.pi*u) - 7
+                delta = metal_profile[x] + rng.gauss(0, .75)
+                delta += .8 * math.sin(y * .018 + x * .03)
+                delta -= 2 * abs(v - .5)**1.35
             elif kind == 'carbon':
                 cell = 12
                 weave = (x//cell + y//cell) % 2
@@ -49,8 +63,8 @@ def texture(path, material, width=120, height=1320):
                 delta = rng.gauss(0, 2.2) + 3*math.sin(math.pi*u) - 1
             else:
                 delta = rng.gauss(0, 3) + 4*math.sin(x*.15+y*.013) + 3*math.sin(y*.08-x*.04)
-            for v in rgb:
-                raw[pos] = max(0, min(255, round(v+delta)))
+            for base in rgb:
+                raw[pos] = max(0, min(255, round(base+delta)))
                 pos += 1
     source = QImage(bytes(raw), width, height, width*3, QImage.Format.Format_RGB888).copy()
     result = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
