@@ -129,5 +129,17 @@
   "lang_co": "korzikai",
   "lang_ca": "katalán",
   "lang_bs": "bosnyák",
-  "lang_az": "azeri"
+  "lang_az": "azeri",
+  "quality_noise": "Zajcsökkentés",
+  "quality_auto": "Automatikus",
+  "quality_off": "Kikapcsolva",
+  "quality_low": "Alacsony",
+  "quality_medium": "Közepes",
+  "quality_high": "Magas",
+  "quality_detail": "Részletrekonstrukció erőssége",
+  "quality_color": "Eredeti színek megőrzése",
+  "quality_defaults": "Alapértékek",
+  "quality_unavailable": "A kiválasztott modell egyes zajcsökkentési szinteket nem támogat.",
+  "quality_detail_hint": "0%: klasszikus interpoláció. 100%: MI-eredmény. A köztes értékek a két képet keverik.",
+  "quality_color_hint": "Csökkenti az általános színeltolódást a részletek elmosása nélkül."
 }

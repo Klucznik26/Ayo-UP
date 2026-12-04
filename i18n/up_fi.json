@@ -129,5 +129,17 @@
   "lang_co": "korsika",
   "lang_ca": "katalaani",
   "lang_bs": "bosnia",
-  "lang_az": "azeri"
+  "lang_az": "azeri",
+  "quality_noise": "Kohinanpoisto",
+  "quality_auto": "Automaattinen",
+  "quality_off": "Pois",
+  "quality_low": "Matala",
+  "quality_medium": "Keskitaso",
+  "quality_high": "Korkea",
+  "quality_detail": "Yksityiskohtien rekonstruoinnin voimakkuus",
+  "quality_color": "Säilytä alkuperäiset värit",
+  "quality_defaults": "Oletukset",
+  "quality_unavailable": "Jotkin kohinanpoiston tasot eivät ole käytettävissä valitulle mallille.",
+  "quality_detail_hint": "0 %: klassinen interpolointi. 100 %: tekoälyn tulos. Väliarvot yhdistävät kuvat.",
+  "quality_color_hint": "Vähentää yleistä värivirhettä sumentamatta yksityiskohtia."
 }

@@ -129,5 +129,17 @@
   "lang_co": "korsikansk",
   "lang_ca": "katalansk",
   "lang_bs": "bosnisk",
-  "lang_az": "aserbajdsjansk"
+  "lang_az": "aserbajdsjansk",
+  "quality_noise": "Støyreduksjon",
+  "quality_auto": "Automatisk",
+  "quality_off": "Av",
+  "quality_low": "Lav",
+  "quality_medium": "Middels",
+  "quality_high": "Høy",
+  "quality_detail": "Styrke for detaljrekonstruksjon",
+  "quality_color": "Bevar opprinnelige farger",
+  "quality_defaults": "Standardverdier",
+  "quality_unavailable": "Enkelte støyreduksjonsnivåer er ikke tilgjengelige for den valgte modellen.",
+  "quality_detail_hint": "0 %: klassisk interpolering. 100 %: KI-resultat. Mellomverdier blander de to bildene.",
+  "quality_color_hint": "Reduserer overordnet fargestikk uten å gjøre detaljer uskarpe."
 }

@@ -129,5 +129,17 @@
   "lang_co": "korsikanska",
   "lang_ca": "katalanska",
   "lang_bs": "bosniska",
-  "lang_az": "azerbajdzjanska"
+  "lang_az": "azerbajdzjanska",
+  "quality_noise": "Brusreducering",
+  "quality_auto": "Automatisk",
+  "quality_off": "Av",
+  "quality_low": "Låg",
+  "quality_medium": "Medel",
+  "quality_high": "Hög",
+  "quality_detail": "Styrka för detaljrekonstruktion",
+  "quality_color": "Bevara ursprungliga färger",
+  "quality_defaults": "Standardvärden",
+  "quality_unavailable": "Vissa brusreduceringsnivåer är inte tillgängliga för den valda modellen.",
+  "quality_detail_hint": "0 %: klassisk interpolering. 100 %: AI-resultat. Mellanvärden blandar de två bilderna.",
+  "quality_color_hint": "Minskar övergripande färgstick utan att göra detaljer suddiga."
 }

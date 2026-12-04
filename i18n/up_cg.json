@@ -129,5 +129,17 @@
   "lang_co": "korzikanski",
   "lang_ca": "katalonski",
   "lang_bs": "bosanski",
-  "lang_az": "azerbejdžanski"
+  "lang_az": "azerbejdžanski",
+  "quality_noise": "Smanjenje šuma",
+  "quality_auto": "Automatski",
+  "quality_off": "Isključeno",
+  "quality_low": "Nisko",
+  "quality_medium": "Srednje",
+  "quality_high": "Visoko",
+  "quality_detail": "Jačina rekonstrukcije detalja",
+  "quality_color": "Sačuvaj originalne boje",
+  "quality_defaults": "Podrazumijevano",
+  "quality_unavailable": "Neki nivoi smanjenja šuma nijesu dostupni za izabrani model.",
+  "quality_detail_hint": "0%: klasična interpolacija. 100%: rezultat AI. Međuvrijednosti miješaju obje slike.",
+  "quality_color_hint": "Smanjuje ukupno odstupanje boja bez zamućivanja detalja."
 }
