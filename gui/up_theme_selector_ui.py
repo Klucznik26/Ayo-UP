@@ -1,12 +1,50 @@
-import os
+"""Theme picker using the shared glass cabochon and dialog title bar."""
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QColor, QMouseEvent
-from PySide6.QtWidgets import QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
-
-from core.up_theme_selector_preview_logic import THEME_COLORS
 from core.up_settings_logic import SettingsLogic
-from gui.up_theme_selector_widgets import ThemeSelectorOptionUI
+from core.up_theme_selector_logic import ThemeSelectorLogic
+from gui.up_cabochon_ui import CabochonOptionUI
+from gui.up_file_dialog_ui import FileDialogTitleBar, _color
+
+
+# Original theme identities, now drawn as circular glass inserts instead of
+# hexagonal PNG badges. The backdrop hints at the actual theme palette.
+_ART = {
+    'dark': ('#101b25', '#315f91', '#b6d9fc',
+             '<path d="M37 18a17 17 0 1 0 15 26A16 16 0 0 1 37 18Z" fill="currentColor" stroke="none"/>'
+             '<path d="M53 17v8m-4-4h8M23 17v5m-2.5-2.5h5"/>'),
+    'light': ('#d4ad64', '#fff2ce', '#fff8e9',
+              '<circle cx="36" cy="36" r="11" fill="currentColor" stroke="none"/>'
+              '<path d="M36 13v8m0 30v8M13 36h8m30 0h8M20 20l6 6m20 20 6 6M52 20l-6 6M26 46l-6 6"/>'),
+    'creative': ('#33101c', '#9d3542', '#ffb55b',
+                 '<path d="M36 19c-17 0-22 20-9 29 10 7 25 0 25-11 0-9-9-14-16-9-5 4-2 11 4 11" stroke-width="4"/>'
+                 '<circle cx="53" cy="20" r="2" fill="currentColor" stroke="none"/>'),
+    'relax': ('#345d3c', '#a8cf85', '#ecffd8',
+              '<path d="M17 51C17 31 34 19 55 18c0 23-10 38-28 37M17 55 44 29M30 43v-9M30 43h10" stroke-width="3"/>'),
+    'arctic': ('#102942', '#4b98c9', '#ecfaff',
+               '<path d="M36 13v46M16 24l40 24M16 48l40-24M30 19l6 6 6-6m-12 34 6-6 6 6M18 31l9-2-2-9m22 32-2-9 9-2M18 41l9 2-2 9m22-32-2 9 9 2"/>'),
+    'system': ('#102927', '#3e7773', '#d1f6eb',
+               '<path d="M31 17h10l2 7 6 3 6-2 5 9-5 5v4l5 5-5 9-7-2-5 2-2 7H31l-2-7-5-2-7 2-5-9 5-5v-4l-5-5 5-9 6 2 6-3z" transform="translate(5 4) scale(.86)"/>'
+               '<circle cx="36" cy="36" r="8"/>'),
+    'emerald': ('#071b17', '#087f61', '#b2ffe3',
+                '<path d="M26 16h20l12 14-22 27-22-27zM14 30h44M26 16l-6 14 16 27 16-27-6-14M36 16l-10 14 10 27 10-27z"/>'),
+}
+
+
+def _artwork(code):
+    base, glow, ink, glyph = _ART[code]
+    # Explicit stroke/fill instead of relying on currentColor inheritance in QtSvg.
+    glyph = glyph.replace("currentColor", ink)
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">'
+        '<defs><radialGradient id="bg" cx="38%" cy="28%" r="80%">'
+        f'<stop offset="0" stop-color="{glow}"/><stop offset="1" stop-color="{base}"/>'
+        '</radialGradient></defs><rect width="72" height="72" fill="url(#bg)"/>'
+        f'<g fill="none" stroke="{ink}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+        + glyph + '</g></svg>'
+    )
 
 
 class ThemeSelectorUI(QDialog):
@@ -14,241 +52,111 @@ class ThemeSelectorUI(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.btn_confirm = None
-        self.btn_confirm_shadow = None
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
-        self.setAttribute(Qt.WA_TranslucentBackground)
+        tr = SettingsLogic.tr
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
+        self.setWindowTitle(tr('select_theme_title').rstrip(':'))
         self.setModal(True)
-        self.setMinimumSize(510, 486)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        self.main_container = QWidget(self)
-        self.main_container.setObjectName('themeSelectorRoot')
-        layout.addWidget(self.main_container)
-        container_layout = QVBoxLayout(self.main_container)
-        container_layout.setContentsMargins(5, 5, 5, 5)
-        self.glass_panel = QFrame(self.main_container)
-        self.glass_panel.setObjectName('themeSelectorPanel')
-        container_layout.addWidget(self.glass_panel)
-        glass_layout = QVBoxLayout(self.glass_panel)
-        glass_layout.setContentsMargins(6, 6, 6, 6)
-        glass_layout.setSpacing(5)
-
-        top_bar = QHBoxLayout()
-        top_bar.addWidget(QWidget())
-        self.title_label = QLabel(SettingsLogic.tr('select_theme_title').rstrip(':'))
-        self.title_label.setAlignment(Qt.AlignCenter)
-        self.btn_close = QPushButton('✕')
-        self.btn_close.setFixedSize(30, 30)
-        self.btn_close.clicked.connect(self.reject)
-        top_bar.addStretch()
-        top_bar.addWidget(self.title_label)
-        top_bar.addStretch()
-        top_bar.addWidget(self.btn_close)
-        glass_layout.addLayout(top_bar)
-
-        self.info_label = QLabel(' ')
-        self.info_label.setAlignment(Qt.AlignCenter)
-        self.info_label.setFixedHeight(57)
-        glass_layout.addWidget(self.info_label)
-        self._build_theme_grid(glass_layout)
-
-        bottom_bar = QHBoxLayout()
-        bottom_bar.addStretch()
-        self.btn_confirm = QPushButton(SettingsLogic.tr('apply'))
-        self.btn_confirm.clicked.connect(self.confirm_theme)
-        self.btn_confirm_shadow = QGraphicsDropShadowEffect()
-        self.btn_confirm.setGraphicsEffect(self.btn_confirm_shadow)
-        self.btn_confirm.installEventFilter(self)
-        bottom_bar.addWidget(self.btn_confirm)
-        bottom_bar.addStretch()
-        glass_layout.addLayout(bottom_bar)
-
+        self.setMinimumSize(470, 365)
+        self.setObjectName("ayoThemeDialog")
         self.current_theme = SettingsLogic.get_theme()
-        self.preview_theme = self.current_theme
+        self.preview_theme = self.current_theme if self.current_theme in _ART else 'system'
+        emerald_name = tr('theme_emerald')
+        if emerald_name == 'theme_emerald':
+            emerald_name = 'Czerń i szmaragd' if SettingsLogic.get_language() == 'pl' else 'Black & Emerald'
+        self.names = {code: tr('theme_' + code) for code in _ART if code != 'emerald'}
+        self.names['emerald'] = emerald_name
+
+        theme = ThemeSelectorLogic.get_theme()
+        palette = self.palette()
+        normal = _color(theme['icon_color'], palette, QPalette.ColorRole.WindowText)
+        if theme['name'] == 'emerald':
+            normal = QColor("#B7BEC4")
+        active = _color(theme['title'], palette, QPalette.ColorRole.WindowText)
+        selected = _color(theme['selection_text'], palette, QPalette.ColorRole.HighlightedText)
+        disabled = _color(theme['text_muted'], palette, QPalette.ColorRole.Mid)
+        accent = _color(theme['accent'], palette, QPalette.ColorRole.Highlight)
+        self.setStyleSheet(
+            f"QDialog#ayoThemeDialog {{ background: {theme['bg_main']};"
+            f" border: 1px solid {theme['border']}; }}"
+        )
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(1, 1, 1, 1)
+        layout.setSpacing(0)
+        layout.addWidget(FileDialogTitleBar(
+            self, theme, normal, active, selected, disabled,
+            emblem_shape='<path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1-3.7 2 2 0 0 1 1-3.7h2a3 3 0 0 0 3-3C21 6 17 3 12 3Z"/><circle cx="8" cy="9" r="0.8"/><circle cx="12" cy="7" r="0.8"/><circle cx="16" cy="9" r="0.8"/>',
+        ))
+        self.main_container = QWidget(self)
+        self.main_container.setObjectName("themeSelectorRoot")
+        self.main_container.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        layout.addWidget(self.main_container, 1)
+        body = QVBoxLayout(self.main_container)
+        body.setContentsMargins(16, 12, 16, 16)
+        body.setSpacing(8)
+        self.info_label = QLabel()
+        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.info_label.setMinimumHeight(44)
+        body.addWidget(self.info_label)
+        self.options = {}
+        # 4 + 3 keeps all seven themes equal, including the experimental one.
+        for codes in (('dark', 'light', 'creative', 'relax'), ('arctic', 'system', 'emerald')):
+            row = QHBoxLayout()
+            row.setSpacing(10)
+            row.addStretch()
+            for code in codes:
+                option = CabochonOptionUI(
+                    code, self.names[code], code, flag_svg=_artwork(code),
+                    accent=accent, selected=(code == self.preview_theme), size=94,
+                )
+                option.clicked.connect(lambda _checked=False, c=code: self.on_theme_clicked(c))
+                option.hovered.connect(self.on_hover)
+                option.left.connect(self.on_leave)
+                row.addWidget(option)
+                self.options[code] = option
+            row.addStretch()
+            body.addLayout(row)
+        body.addStretch(1)
+        self.btn_confirm = QPushButton(tr('apply'))
+        self.btn_confirm.setMinimumSize(126, 38)
+        self.btn_confirm.clicked.connect(self.confirm_theme)
+        bottom = QHBoxLayout()
+        bottom.addStretch()
+        bottom.addWidget(self.btn_confirm)
+        bottom.addStretch()
+        body.addLayout(bottom)
         self.apply_preview_theme()
-        self._update_selected_button()
-
-    def _build_theme_grid(self, glass_layout):
-        themes = [
-            ('dark', SettingsLogic.tr('theme_dark'), 't-night.png'),
-            ('light', SettingsLogic.tr('theme_light'), 't_light.png'),
-            ('creative', SettingsLogic.tr('theme_creative'), 't_creative.png'),
-            ('relax', SettingsLogic.tr('theme_relax'), 't-relaxing.png'),
-            ('arctic', SettingsLogic.tr('theme_arctic'), 't_arctic.png'),
-            ('system', SettingsLogic.tr('theme_system'), 't_system.png'),
-        ]
-        glow = {'dark': '#818CF8', 'light': '#FBBF24', 'creative': '#FF8A3D', 'relax': '#7ED957', 'arctic': '#04E38A', 'system': '#035C3E'}
-        assets_dir = os.path.join(os.path.dirname(__file__), '..', 'assets', 'themes_logo')
-        fallback = os.path.join(os.path.dirname(__file__), '..', 'assets', 'AyoUP.png')
-        grid_widget = QWidget()
-        pyramid_layout = QVBoxLayout(grid_widget)
-        theme_index = 0
-        for row_index, count in enumerate([1, 2, 3]):
-            row_layout = QHBoxLayout()
-            row_layout.addStretch()
-            for _ in range(count):
-                if theme_index >= len(themes):
-                    break
-                code, name, filename = themes[theme_index]
-                icon_path = os.path.join(assets_dir, filename)
-                button = ThemeSelectorOptionUI(icon_path if os.path.exists(icon_path) else fallback, name, code, row_index == 0, glow[code])
-                button.clicked.connect(lambda _checked=False, theme_code=code: self.on_theme_clicked(theme_code))
-                button.hovered.connect(self.on_hover)
-                button.left.connect(self.on_leave)
-                row_layout.addWidget(button)
-                theme_index += 1
-            row_layout.addStretch()
-            pyramid_layout.addLayout(row_layout)
-        glass_layout.addWidget(grid_widget)
-
-        # Experimental palette has no dedicated theme-logo asset yet.
-        # Keep the six existing graphical choices and add a separate swatch.
-        emerald_name = ('Czerń i szmaragd'
-                        if SettingsLogic.get_language() == 'pl'
-                        else 'Black & Emerald')
-        self.emerald_button = QPushButton(emerald_name)
-        self.emerald_button.setCheckable(True)
-        self.emerald_button.setCursor(Qt.PointingHandCursor)
-        self.emerald_button.setMinimumHeight(36)
-        self.emerald_button.setStyleSheet(
-            "QPushButton { background: #0B1211; color: #04D9A0;"
-            " border: 1px solid #29443B; border-radius: 9px; padding: 8px 18px; }"
-            "QPushButton:hover { background: #20332E; border-color: #04D9A0; }"
-            "QPushButton:checked { background: #04D9A0; color: #08251E;"
-            " border: 2px solid #36EDBA; font-weight: bold; }"
-        )
-        self.emerald_button.clicked.connect(
-            lambda _checked=False: self.on_theme_clicked('emerald')
-        )
-        emerald_row = QHBoxLayout()
-        emerald_row.addStretch()
-        emerald_row.addWidget(self.emerald_button)
-        emerald_row.addStretch()
-        glass_layout.addLayout(emerald_row)
-
-    def eventFilter(self, obj, event):
-        if obj is self.btn_confirm and self.btn_confirm_shadow and event.type() in {QEvent.Enter, QEvent.Leave}:
-            alpha = 110 if event.type() == QEvent.Enter else 60
-            blur = 20 if event.type() == QEvent.Enter else 15
-            self.btn_confirm_shadow.setColor(QColor(4, 227, 138, alpha))
-            self.btn_confirm_shadow.setBlurRadius(blur)
-        return super().eventFilter(obj, event)
 
     def on_theme_clicked(self, theme_code):
         self.preview_theme = theme_code
+        for code, button in self.options.items():
+            button.set_selected(code == theme_code)
         self.apply_preview_theme()
-        self._update_selected_button()
-
-    def _update_selected_button(self):
-        for button in self.findChildren(ThemeSelectorOptionUI):
-            button.set_selected(button.code == self.preview_theme)
-        self.emerald_button.setChecked(self.preview_theme == 'emerald')
 
     def confirm_theme(self):
         self.theme_selected.emit(self.preview_theme)
         self.accept()
 
-    def apply_preview_theme(self):
-        data = THEME_COLORS.get(self.preview_theme, THEME_COLORS['dark'])
-        self.info_label.setText(' ')
+    def apply_preview_theme(self, code=None):
+        code = code or self.preview_theme
+        theme = ThemeSelectorLogic.get_theme(code)
+        self.info_label.setText(self.names[code])
         self.main_container.setStyleSheet(
-            "#themeSelectorRoot {"
-            f"background-color: {data['window_bg']};"
-            "border-radius: 26px;"
-            "}"
+            f"QWidget#themeSelectorRoot {{ background: {theme['bg_main']}; border: none; }}"
         )
-        self.glass_panel.setStyleSheet(
-            "#themeSelectorPanel {"
-            f"background-color: {data['panel_bg']};"
-            "border-radius: 20px;"
-            f"border: 1px solid {data['border']};"
-            "}"
-        )
-        self.title_label.setStyleSheet(f"color: {data['text']}; background: transparent; border: none;")
         self.info_label.setStyleSheet(
-            "font-size: 18px; font-weight: normal; "
-            f"color: {data['text']}; "
-            "padding: 10px 14px; "
-            "border-radius: 12px; "
-            "background-color: transparent; "
-            "border: none;"
+            f"font-size: 16px; font-weight: 500; color: {theme['text']}; "
+            f"background: {theme['field_alt_bg']}; border: 1px solid {theme['border']}; "
+            "border-radius: 9px; padding: 6px 12px;"
         )
-        self.btn_close.setStyleSheet(
-            "QPushButton {"
-            f"color: {data['text']};"
-            "background: transparent;"
-            "border: none;"
-            "border-radius: 10px;"
-            "font-size: 16px;"
-            "}"
-            "QPushButton:hover {"
-            f"background: {data['close_hover']};"
-            "}"
+        self.btn_confirm.setStyleSheet(
+            f"QPushButton {{ background: {theme['run_btn_bg']}; color: {theme['run_btn_color']};"
+            f" border: {theme['run_btn_border']}; border-radius: 8px; padding: 8px 18px; }}"
+            f"QPushButton:hover {{ background: {theme['run_btn_hover_bg']}; color: {theme['run_btn_hover_color']};"
+            f" border: {theme['run_btn_hover_border']}; }}"
         )
-        shadow = QGraphicsDropShadowEffect()
-        shadow.setBlurRadius(30)
-        shadow.setOffset(0, 5)
-        color = QColor(data['glow'])
-        color.setAlpha(60)
-        shadow.setColor(color)
-        self.glass_panel.setGraphicsEffect(shadow)
-        if self.btn_confirm_shadow:
-            self.btn_confirm_shadow.setColor(QColor(4, 227, 138, 60))
-            self.btn_confirm_shadow.setBlurRadius(15)
-            self.btn_confirm_shadow.setOffset(0, 0)
 
-    def mousePressEvent(self, event: QMouseEvent):
-        if event.button() == Qt.LeftButton:
-            self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            event.accept()
-
-    def mouseMoveEvent(self, event: QMouseEvent):
-        if event.buttons() == Qt.LeftButton and hasattr(self, '_drag_pos'):
-            self.move(event.globalPosition().toPoint() - self._drag_pos)
-            event.accept()
-
-    def on_hover(self, theme_name, _code):
-        self.info_label.setText(theme_name)
-        self._apply_hover_theme(_code)
+    def on_hover(self, _symbol, _name, code):
+        self.apply_preview_theme(code)
 
     def on_leave(self):
         self.apply_preview_theme()
-        self.info_label.setText(' ')
-
-    def _apply_hover_theme(self, theme_code):
-        data = THEME_COLORS.get(theme_code, THEME_COLORS['dark'])
-        self.main_container.setStyleSheet(
-            "#themeSelectorRoot {"
-            f"background-color: {data['window_bg']};"
-            "border-radius: 26px;"
-            "}"
-        )
-        self.glass_panel.setStyleSheet(
-            "#themeSelectorPanel {"
-            f"background-color: {data['panel_bg']};"
-            "border-radius: 20px;"
-            f"border: 1px solid {data['border']};"
-            "}"
-        )
-        self.title_label.setStyleSheet(f"color: {data['text']}; background: transparent; border: none;")
-        self.info_label.setStyleSheet(
-            "font-size: 18px; font-weight: normal; "
-            f"color: {data['text']}; "
-            "padding: 10px 14px; "
-            "border-radius: 12px; "
-            "background-color: transparent; "
-            "border: none;"
-        )
-        self.btn_close.setStyleSheet(
-            "QPushButton {"
-            f"color: {data['text']};"
-            "background: transparent;"
-            "border: none;"
-            "border-radius: 10px;"
-            "font-size: 16px;"
-            "}"
-            "QPushButton:hover {"
-            f"background: {data['close_hover']};"
-            "}"
-        )
