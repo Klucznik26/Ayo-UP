@@ -168,8 +168,25 @@ def create_file_dialog(parent, title, mode, filters="", *, theme_provider=None, 
     if filters:
         dialog.setNameFilter(filters)
     dialog.ensurePolished()
-    theme = (theme_provider or ThemeSelectorLogic.get_theme)()
     palette = dialog.palette()
+    # Host palettes may provide only the tokens they override. Fill the
+    # dialog's remaining tokens from the current Qt palette, not AyoUP's theme.
+    role = QPalette.ColorRole
+    defaults = {
+        "name": "host",
+        "bg_main": palette.color(role.Window).name(),
+        "border": palette.color(role.Mid).name(),
+        "title": palette.color(role.WindowText).name(),
+        "icon_color": palette.color(role.WindowText).name(),
+        "text_muted": palette.color(role.Mid).name(),
+        "selection_text": palette.color(role.HighlightedText).name(),
+        "selection_bg": palette.color(role.Highlight).name(),
+        "field_alt_bg": palette.color(role.AlternateBase).name(),
+        "accent": palette.color(role.Highlight).name(),
+        "danger": "#B54B52",
+        "danger_hover": "#87343D",
+    }
+    theme = {**defaults, **(theme_provider or ThemeSelectorLogic.get_theme)()}
     normal = _color(theme["icon_color"], palette, QPalette.ColorRole.WindowText)
     if theme["name"] == "emerald":
         normal = QColor("#B7BEC4")
