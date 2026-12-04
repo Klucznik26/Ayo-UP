@@ -142,7 +142,6 @@ class SettingsLanguageOptionUI(QPushButton):
         self._progress = 0.0
         self._light = QPointF(-0.38, -0.50)
         self.setAccessibleName(native_name)
-        self.setToolTip(native_name)
         self.setFixedSize(72, 72)
         self.setFlat(True)
         self.setStyleSheet("background: transparent; border: none;")
