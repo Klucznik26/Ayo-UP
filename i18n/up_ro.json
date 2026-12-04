@@ -129,5 +129,17 @@
   "lang_co": "corsicană",
   "lang_ca": "catalană",
   "lang_bs": "bosniacă",
-  "lang_az": "azeră"
+  "lang_az": "azeră",
+  "quality_noise": "Reducerea zgomotului",
+  "quality_auto": "Automată",
+  "quality_off": "Dezactivată",
+  "quality_low": "Scăzută",
+  "quality_medium": "Medie",
+  "quality_high": "Ridicată",
+  "quality_detail": "Intensitatea reconstrucției detaliilor",
+  "quality_color": "Protejează culorile originale",
+  "quality_defaults": "Implicit",
+  "quality_unavailable": "Unele niveluri de reducere a zgomotului nu sunt disponibile pentru modelul selectat.",
+  "quality_detail_hint": "0%: interpolare clasică. 100%: rezultat IA. Valorile intermediare combină cele două imagini.",
+  "quality_color_hint": "Reduce dominanta cromatică globală fără a estompa detaliile."
 }

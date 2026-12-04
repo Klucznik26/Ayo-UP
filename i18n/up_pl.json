@@ -129,5 +129,17 @@
   "lang_co": "korsykański",
   "lang_ca": "kataloński",
   "lang_bs": "bośniacki",
-  "lang_az": "azerski"
+  "lang_az": "azerski",
+  "quality_noise": "Redukcja szumów",
+  "quality_auto": "Automatyczna",
+  "quality_off": "Wyłączona",
+  "quality_low": "Niska",
+  "quality_medium": "Średnia",
+  "quality_high": "Wysoka",
+  "quality_detail": "Siła rekonstrukcji szczegółów",
+  "quality_color": "Ochrona oryginalnej kolorystyki",
+  "quality_defaults": "Domyślne",
+  "quality_unavailable": "Niektóre poziomy redukcji szumów nie są dostępne dla wybranego modelu.",
+  "quality_detail_hint": "0%: interpolacja klasyczna. 100%: wynik AI. Wartości pośrednie mieszają oba obrazy.",
+  "quality_color_hint": "Ogranicza globalne przesunięcie barw bez rozmywania szczegółów."
 }

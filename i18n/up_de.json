@@ -129,5 +129,17 @@
   "lang_co": "Korsisch",
   "lang_ca": "Katalanisch",
   "lang_bs": "Bosnisch",
-  "lang_az": "Aserbaidschanisch"
+  "lang_az": "Aserbaidschanisch",
+  "quality_noise": "Rauschreduzierung",
+  "quality_auto": "Automatisch",
+  "quality_off": "Aus",
+  "quality_low": "Niedrig",
+  "quality_medium": "Mittel",
+  "quality_high": "Hoch",
+  "quality_detail": "Stärke der Detailrekonstruktion",
+  "quality_color": "Originalfarben schützen",
+  "quality_defaults": "Standardwerte",
+  "quality_unavailable": "Einige Rauschreduzierungsstufen sind für das gewählte Modell nicht verfügbar.",
+  "quality_detail_hint": "0 %: klassische Interpolation. 100 %: KI-Ergebnis. Zwischenwerte mischen beide Bilder.",
+  "quality_color_hint": "Verringert globale Farbstiche, ohne Details zu verwischen."
 }

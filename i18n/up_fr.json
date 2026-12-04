@@ -129,5 +129,17 @@
   "lang_co": "corse",
   "lang_ca": "catalan",
   "lang_bs": "bosnien",
-  "lang_az": "azerbaïdjanais"
+  "lang_az": "azerbaïdjanais",
+  "quality_noise": "Réduction du bruit",
+  "quality_auto": "Automatique",
+  "quality_off": "Désactivée",
+  "quality_low": "Faible",
+  "quality_medium": "Moyenne",
+  "quality_high": "Forte",
+  "quality_detail": "Intensité de la reconstruction des détails",
+  "quality_color": "Préserver les couleurs d’origine",
+  "quality_defaults": "Par défaut",
+  "quality_unavailable": "Certains niveaux de réduction du bruit ne sont pas disponibles pour le modèle choisi.",
+  "quality_detail_hint": "0 % : interpolation classique. 100 % : résultat de l’IA. Les valeurs intermédiaires mélangent les deux images.",
+  "quality_color_hint": "Atténue les dominantes de couleur globales sans flouter les détails."
 }

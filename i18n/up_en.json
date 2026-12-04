@@ -129,5 +129,17 @@
   "lang_co": "Corsican",
   "lang_ca": "Catalan",
   "lang_bs": "Bosnian",
-  "lang_az": "Azerbaijani"
+  "lang_az": "Azerbaijani",
+  "quality_noise": "Noise reduction",
+  "quality_auto": "Automatic",
+  "quality_off": "Off",
+  "quality_low": "Low",
+  "quality_medium": "Medium",
+  "quality_high": "High",
+  "quality_detail": "Detail reconstruction strength",
+  "quality_color": "Protect original colors",
+  "quality_defaults": "Defaults",
+  "quality_unavailable": "Some noise reduction levels are unavailable for the selected model.",
+  "quality_detail_hint": "0%: classic interpolation. 100%: AI result. Intermediate values blend the two images.",
+  "quality_color_hint": "Reduces global color cast without blurring details."
 }

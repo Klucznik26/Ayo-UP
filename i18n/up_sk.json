@@ -129,5 +129,17 @@
   "lang_co": "korzičtina",
   "lang_ca": "katalánčina",
   "lang_bs": "bosniačtina",
-  "lang_az": "azerbajdžančina"
+  "lang_az": "azerbajdžančina",
+  "quality_noise": "Redukcia šumu",
+  "quality_auto": "Automatická",
+  "quality_off": "Vypnutá",
+  "quality_low": "Nízka",
+  "quality_medium": "Stredná",
+  "quality_high": "Vysoká",
+  "quality_detail": "Sila rekonštrukcie detailov",
+  "quality_color": "Zachovať pôvodné farby",
+  "quality_defaults": "Predvolené",
+  "quality_unavailable": "Niektoré úrovne redukcie šumu nie sú pre vybraný model dostupné.",
+  "quality_detail_hint": "0 %: klasická interpolácia. 100 %: výsledok AI. Medziľahlé hodnoty miešajú oba obrazy.",
+  "quality_color_hint": "Obmedzuje celkový farebný nádych bez rozmazania detailov."
 }

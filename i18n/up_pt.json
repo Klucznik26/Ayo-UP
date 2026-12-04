@@ -129,5 +129,17 @@
   "lang_co": "corso",
   "lang_ca": "catalão",
   "lang_bs": "bósnio",
-  "lang_az": "azerbaijano"
+  "lang_az": "azerbaijano",
+  "quality_noise": "Redução de ruído",
+  "quality_auto": "Automática",
+  "quality_off": "Desativada",
+  "quality_low": "Baixa",
+  "quality_medium": "Média",
+  "quality_high": "Alta",
+  "quality_detail": "Intensidade da reconstrução de detalhes",
+  "quality_color": "Proteger as cores originais",
+  "quality_defaults": "Predefinições",
+  "quality_unavailable": "Alguns níveis de redução de ruído não estão disponíveis para o modelo selecionado.",
+  "quality_detail_hint": "0%: interpolação clássica. 100%: resultado da IA. Os valores intermédios combinam as duas imagens.",
+  "quality_color_hint": "Reduz dominantes de cor globais sem desfocar os detalhes."
 }
