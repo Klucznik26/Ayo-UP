@@ -82,10 +82,15 @@ def fetch_archive(repo, tag, temporary, staged):
 
 
 def add_lsdir(temporary, staged):
+    if any((directory / "4xLSDIR.param").is_file() and
+           (directory / "4xLSDIR.bin").is_file()
+           for directory in models.find_model_directories(staged)):
+        return
     assets = release_assets(UNIVERSAL, "Realistic")
     # Upstream lists 4xLSDIR as a native x4 model. Never pick a similarly
     # named Plus variant by accident or infer scale from an unknown file.
-    archives = [a for a in assets if a["name"].lower() == "4xlsdir.zip"]
+    archives = [a for a in assets if a["name"].lower() in
+                ("4xlsdir.zip", "4xlsdir-ncnn.zip", "4xlsdir_ncnn.zip")]
     weights = staged / "models"
     weights.mkdir(exist_ok=True)
     if len(archives) == 1:
@@ -123,6 +128,9 @@ def install(key):
     desired = (name + "-photo", name + "-animevideo") if key == "realesrgan" else (name,)
     missing = [entry for entry in desired if not (models.MODELS_DIR / entry).exists()]
     if not missing:
+        for entry in desired:
+            if not models.is_runnable_model(models.MODELS_DIR / entry):
+                raise RuntimeError(f"Existing package is incomplete: {entry}; move it aside before retrying")
         print("  Already installed: " + ", ".join(desired))
         return
     with tempfile.TemporaryDirectory(prefix=".install-", dir=models.MODELS_DIR) as temp:
