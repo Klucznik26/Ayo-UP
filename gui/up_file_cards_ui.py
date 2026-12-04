@@ -2,8 +2,8 @@
 import os
 from collections import OrderedDict
 
-from PySide6.QtCore import QElapsedTimer, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QImageReader, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QImageReader, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QAbstractItemView, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate
 
 from core.up_theme_selector_logic import ThemeSelectorLogic
@@ -42,6 +42,7 @@ class FileCardDelegate(QStyledItemDelegate):
         super().__init__(view)
         self.view = view
         self.metadata = OrderedDict()
+        self._text_error_reported = False
 
     def sizeHint(self, option, index):
         return QSize(100, 54)
@@ -109,46 +110,22 @@ class FileCardDelegate(QStyledItemDelegate):
             painter.setPen(QPen(outline, 1.4 if selected else 1))
             painter.drawRoundedRect(rect, 7, 7)
 
-            title_font = QFont(option.font)
-            title_font.setPixelSize(12)
-            title_font.setWeight(QFont.Weight.Medium)
-            small_font = QFont(option.font)
-            small_font.setPixelSize(10)
-            small_font.setWeight(QFont.Weight.Normal)
-            tag_font = QFont(small_font)
-            tag_font.setBold(True)
-
-            painter.setFont(tag_font)
-            tag_w = max(37, painter.fontMetrics().horizontalAdvance(fmt)+12)
-            tag = QRectF(rect.right()-8-tag_w, rect.top()+7, tag_w, 17)
-            painter.setPen(QPen(ink, .8))
-            painter.setBrush(_mix(surface, ink, .08))
-            painter.drawRoundedRect(tag, 4, 4)
-            painter.setPen(ink)
-            painter.drawText(tag, Qt.AlignmentFlag.AlignCenter, fmt)
-
-            title_rect = QRectF(rect.left()+9, rect.top()+5,
-                                max(0, tag.left()-rect.left()-16), 20)
-            painter.setFont(title_font)
-            painter.setPen(text)
-            name = painter.fontMetrics().elidedText(stem or filename, Qt.TextElideMode.ElideMiddle, int(title_rect.width()))
-            painter.drawText(title_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, name)
-
-            painter.setFont(small_font)
-            painter.setPen(muted)
-            bottom = QRectF(rect.left()+9, rect.top()+26, rect.width()-18, 15)
-            if status:
-                mark = "✓" if status == "done" else "!"
-                painter.setPen(accent if status == "done" else QColor(theme["danger"]))
-                painter.drawText(bottom, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, mark)
-                bottom.adjust(0, 0, -14, 0)
-                painter.setPen(muted)
-            size_width = painter.fontMetrics().horizontalAdvance(size)+2
-            painter.drawText(bottom, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, size)
-            dims_rect = bottom.adjusted(0,0,-size_width-6,0)
-            if dims_rect.width() > 0:
-                dims = painter.fontMetrics().elidedText(resolution, Qt.TextElideMode.ElideRight, int(dims_rect.width()))
-                painter.drawText(dims_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, dims)
+            try:
+                self._paint_text(painter, rect, stem or filename, fmt, resolution,
+                                 size, status, text, muted, ink, surface, accent, theme)
+            except Exception as exc:
+                # A renderer/binding failure must never leave the queue blank.
+                if not self._text_error_reported:
+                    print(f"[AyoUP] File card text rendering: {type(exc).__name__}: {exc}")
+                    self._text_error_reported = True
+                painter.setFont(self.view.font())
+                painter.setPen(text)
+                metrics = QFontMetrics(self.view.font())
+                fallback = metrics.elidedText(filename, Qt.TextElideMode.ElideMiddle,
+                                              max(0, int(rect.width()-18)))
+                painter.drawText(QPointF(rect.left()+9, rect.top()+17), fallback)
+                painter.drawText(QPointF(rect.left()+9, rect.top()+34),
+                                 resolution + "  " + size)
 
             if hovered and self.view.hover_clock.isValid():
                 track = QPainterPath()
@@ -162,6 +139,59 @@ class FileCardDelegate(QStyledItemDelegate):
                 paint_silver_orbit(painter, track, self.view.hover_clock.elapsed())
         finally:
             painter.restore()
+
+
+    def _paint_text(self, painter, rect, name, fmt, resolution, size,
+                    status, text, muted, ink, surface, accent, theme):
+        # Use the view font rather than the transient style-option font.
+        # Explicit baselines avoid Qt's overloaded rectangle/alignment API.
+        title_font = QFont(self.view.font())
+        title_font.setPixelSize(12)
+        title_font.setBold(True)
+        small_font = QFont(self.view.font())
+        small_font.setPixelSize(11)
+        small_font.setBold(False)
+        tag_font = QFont(small_font)
+        tag_font.setBold(True)
+        tm = QFontMetrics(tag_font)
+        nm = QFontMetrics(title_font)
+        sm = QFontMetrics(small_font)
+
+        tag_w = max(37, tm.horizontalAdvance(fmt)+12)
+        tag = QRectF(rect.right()-8-tag_w, rect.top()+6, tag_w, 18)
+        pen = QPen(ink)
+        pen.setWidthF(0.8)
+        painter.setPen(pen)
+        painter.setBrush(_mix(surface, ink, .08))
+        painter.drawRoundedRect(tag, 4, 4)
+        painter.setFont(tag_font)
+        painter.setPen(ink)
+        painter.drawText(QPointF(tag.center().x()-tm.horizontalAdvance(fmt)/2,
+                                 tag.center().y()+(tm.ascent()-tm.descent())/2), fmt)
+
+        left = rect.left()+9
+        title_width = max(0, int(tag.left()-left-7))
+        title = nm.elidedText(name, Qt.TextElideMode.ElideMiddle, title_width)
+        painter.setFont(title_font)
+        painter.setPen(text)
+        painter.drawText(QPointF(left, rect.top()+19), title)
+
+        painter.setFont(small_font)
+        painter.setPen(muted)
+        right = rect.right()-9
+        baseline = rect.top()+36
+        if status:
+            mark = "✓" if status == "done" else "!"
+            mark_w = sm.horizontalAdvance(mark)
+            painter.setPen(accent if status == "done" else QColor(theme["danger"]))
+            painter.drawText(QPointF(right-mark_w, baseline), mark)
+            right -= mark_w+6
+            painter.setPen(muted)
+        size_width = sm.horizontalAdvance(size)
+        painter.drawText(QPointF(right-size_width, baseline), size)
+        available = max(0, int(right-size_width-left-6))
+        dims = sm.elidedText(resolution, Qt.TextElideMode.ElideRight, available)
+        painter.drawText(QPointF(left, baseline), dims)
 
 
 class FileCardList(QListWidget):
