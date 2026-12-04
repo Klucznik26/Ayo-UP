@@ -57,7 +57,7 @@ class SettingsLogic:
         i18n_dir = Path(__file__).parent.parent / 'i18n'
         json_file = i18n_dir / f'up_{lang_code}.json'
         if not json_file.exists():
-            json_file = i18n_dir / 'up_pl.json'
+            json_file = i18n_dir / 'up_en.json'
         try:
             _LANG_CACHE[lang_code] = json.loads(json_file.read_text(encoding='utf-8'))
         except Exception:
@@ -80,7 +80,9 @@ class SettingsLogic:
 
         code = SettingsLogic.get_language()
         code = _ISO_MAP.get(code, code)
-        locale = QLocale(code)
+        qt_code = {'cg': 'sr_Latn_ME', 'mo': 'ro_MD', 'no': 'nb_NO',
+                   'sr': 'sr_Latn_RS'}.get(code, code)
+        locale = QLocale(qt_code)
         if locale.language() in (QLocale.Language.C, QLocale.Language.English):
             # Qt's original strings are English; remove the previous catalog.
             return
@@ -109,4 +111,7 @@ class SettingsLogic:
     @staticmethod
     def tr(key: str) -> str:
         strings = SettingsLogic.get_translations(SettingsLogic.get_language())
-        return strings.get(key, key)
+        if key in strings:
+            return strings[key]
+        # Emergency fallback only; direct JSON parity is enforced by tests.
+        return SettingsLogic.get_translations('en').get(key, key)

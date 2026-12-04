@@ -69,11 +69,6 @@ class ImageFanPanel(QFrame):
             mode, descending = self._sort_mode
             key = "sort_" + mode
             label = self._tr(key)
-            if label == key:
-                labels = {"name": ("Nazwa", "Name"), "size": ("Rozmiar", "Size"),
-                          "modified": ("Data modyfikacji", "Modified"),
-                          "resolution": ("Rozdzielczość", "Resolution")}
-                label = labels[mode][0 if self._language() == "pl" else 1]
             self.sort_label.setText(label + (" ↓" if descending else " ↑"))
 
 

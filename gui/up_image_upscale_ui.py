@@ -112,9 +112,7 @@ class ImageUpscaleUI(QFrame):
             self.show_status('' if names else self._tr('no_model'))
 
     def _batch_text(self, key):
-        value = self._tr(key)
-        fallback = {"stop": "Stop", "stopping": "Stopping…", "resume": "Resume"}
-        return fallback.get(key, key) if value == key else value
+        return self._tr(key)
 
     def _sync_run_button(self):
         state = ("stopping" if self._stopping else "running" if self._busy
@@ -228,13 +226,11 @@ class ImageUpscaleUI(QFrame):
     def retranslate_ui(self):
         tr = self._tr
         self.btn_open.setPlaceholderText(tr('qt_open'))
-        file_label = tr('source_file')
-        folder_label = tr('source_folder')
-        self.btn_open.setItemText(0, file_label if file_label != 'source_file' else tr('open_files'))
-        self.btn_open.setItemText(1, folder_label if folder_label != 'source_folder' else tr('open_folder'))
+        self.btn_open.setItemText(0, tr('source_file'))
+        self.btn_open.setItemText(1, tr('source_folder'))
         self.btn_open.setCurrentIndex(-1)
         self.btn_output.setText(tr('select_output').replace(' ', '\n', 1))
         self._sync_run_button()
         self.label_upscaler.setText(tr('select_upscaler'))
-        self.btn_add_model.setToolTip(self._batch_text('engine_manager') if tr('engine_manager') != 'engine_manager' else 'Upscaler manager')
+        self.btn_add_model.setToolTip(tr('engine_manager'))
         self.scale_ui.retranslate_ui()

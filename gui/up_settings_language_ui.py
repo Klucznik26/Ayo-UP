@@ -64,36 +64,6 @@ LANGUAGES = [
     ("isv", "Medžuslovjansky", "🌍"),
 ]
 
-ENGLISH_LANGUAGE_NAMES = {
-    "pl": "Polish", "en": "English", "uk": "Ukrainian", "tr": "Turkish",
-    "sw": "Swahili", "sv": "Swedish", "sr": "Serbian", "sq": "Albanian",
-    "sl": "Slovenian", "sk": "Slovak", "ro": "Romanian", "pt": "Portuguese",
-    "no": "Norwegian", "nl": "Dutch", "mt": "Maltese", "mk": "Macedonian",
-    "lv": "Latvian", "lt": "Lithuanian", "it": "Italian", "lb": "Luxembourgish",
-    "kk": "Kazakh", "ka": "Georgian", "ja": "Japanese", "is": "Icelandic",
-    "hy": "Armenian", "hu": "Hungarian", "hr": "Croatian", "gl": "Galician",
-    "ga": "Irish", "fr": "French", "fi": "Finnish", "eu": "Basque",
-    "et": "Estonian", "es": "Spanish", "el": "Greek", "de": "German",
-    "da": "Danish", "cs": "Czech", "co": "Corsican", "ca": "Catalan",
-    "bs": "Bosnian", "bg": "Bulgarian", "az": "Azerbaijani",
-    "uz": "Uzbek", "tg": "Tajik", "mo": "Moldovan", "hi": "Hindi", "cg": "Montenegrin", "isv": "Interslavic"
-}
-
-POLISH_LANGUAGE_NAMES = {
-    "pl": "polski", "en": "angielski", "uk": "ukraiński", "tr": "turecki",
-    "sw": "suahili", "sv": "szwedzki", "sr": "serbski", "sq": "albański",
-    "sl": "słoweński", "sk": "słowacki", "ro": "rumuński", "pt": "portugalski",
-    "no": "norweski", "nl": "niderlandzki", "mt": "maltański", "mk": "macedoński",
-    "lv": "łotewski", "lt": "litewski", "it": "włoski", "lb": "luksemburski",
-    "kk": "kazachski", "ka": "gruziński", "ja": "japoński", "is": "islandzki",
-    "hy": "ormiański", "hu": "węgierski", "hr": "chorwacki", "gl": "galisyjski",
-    "ga": "irlandzki", "fr": "francuski", "fi": "fiński", "eu": "baskijski",
-    "et": "estoński", "es": "hiszpański", "el": "grecki", "de": "niemiecki",
-    "da": "duński", "cs": "czeski", "co": "korsykański", "ca": "kataloński",
-    "bs": "bośniacki", "bg": "bułgarski", "az": "azerski",
-    "uz": "uzbecki", "tg": "tadżycki", "mo": "mołdawski", "hi": "hindi", "cg": "czarnogórski", "isv": "międzysłowiański"
-}
-
 SAFE_NATIVE_LABELS = {
     "hi": "Hindi",
 }
@@ -217,11 +187,7 @@ class SettingsLanguageUI(QDialog):
         safe_native_name = SAFE_NATIVE_LABELS.get(code, native_name)
 
         if localized_name == key:
-            current_lang = SettingsLogic.get_language()
-            if current_lang == "pl":
-                localized_name = POLISH_LANGUAGE_NAMES.get(code, safe_native_name)
-            else:
-                localized_name = ENGLISH_LANGUAGE_NAMES.get(code, safe_native_name)
+            localized_name = safe_native_name
 
         if localized_name == safe_native_name:
             self.info_label.setText(safe_native_name)

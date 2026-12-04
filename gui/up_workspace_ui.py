@@ -66,6 +66,8 @@ class UpWorkspaceUI(QWidget):
         self.image_upscale_ui.retranslate_ui()
         self.file_drop_ui.retranslate_ui()
         self.preview_ui.retranslate_ui()
+        if self.controller is not None:
+            self.controller.retranslate_ui()
 
     def refresh_style(self):
         """After changing the injected palette, without applying a global theme."""

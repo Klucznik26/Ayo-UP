@@ -60,11 +60,7 @@ class ThemeSelectorUI(QDialog):
         self.setObjectName("ayoThemeDialog")
         self.current_theme = SettingsLogic.get_theme()
         self.preview_theme = self.current_theme if self.current_theme in _ART else 'system'
-        emerald_name = tr('theme_emerald')
-        if emerald_name == 'theme_emerald':
-            emerald_name = 'Czerń i szmaragd' if SettingsLogic.get_language() == 'pl' else 'Black & Emerald'
-        self.names = {code: tr('theme_' + code) for code in _ART if code != 'emerald'}
-        self.names['emerald'] = emerald_name
+        self.names = {code: tr('theme_' + code) for code in _ART}
 
         theme = ThemeSelectorLogic.get_theme()
         palette = self.palette()

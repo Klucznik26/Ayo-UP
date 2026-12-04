@@ -16,6 +16,7 @@ class FileDropUI(QFrame):
         self._preview_cache = {}
         self._preview_anim = None
         self._preview_path = None
+        self._empty_key = 'open_image'
         self.setObjectName('rightPanel')
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumWidth(240)
@@ -34,7 +35,7 @@ class FileDropUI(QFrame):
         self.preview_label.setAlignment(Qt.AlignCenter)
         self.preview_label.setWordWrap(True)
         self.preview_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        self.compare_widget = BeforeAfterCompareUI(self.stack_host)
+        self.compare_widget = BeforeAfterCompareUI(self.stack_host, translate=self._tr)
         self.compare_widget.setObjectName('dropArea')
         self.compare_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.stack_layout.addWidget(self.preview_label)
@@ -121,9 +122,10 @@ class FileDropUI(QFrame):
         self.preview_label.set_rotation(0)
         self.compare_widget.clear_images()
         self.stack_layout.setCurrentWidget(self.preview_label)
-        self.preview_label.setText(self._tr('completed'))
+        self._empty_key = 'completed'
+        self.preview_label.setText(self._tr(self._empty_key))
 
     def retranslate_ui(self):
         if not self.preview_label.pixmap() or self.preview_label.pixmap().isNull():
-            if self.preview_label.text() != self._tr('completed'):
-                self.preview_label.setText(self._tr('open_image'))
+            self.preview_label.setText(self._tr(self._empty_key))
+        self.compare_widget.update()

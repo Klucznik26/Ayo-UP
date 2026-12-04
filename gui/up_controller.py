@@ -88,16 +88,26 @@ class UpController(QObject):
     def _run_state_changed(self):
         self.control.set_run_state(self.core.busy, self.core.stopping, self.core.paused)
         if self.core.stopping:
-            message = self._tr('stopping_status')
-            self.control.show_status('Finishing current image…' if message == 'stopping_status' else message)
+            self.control.show_status(self._tr('stopping_status'))
         elif not self.core.busy and not self.core.paused and self.core.progress == (0, 0):
             self.control.reset_progress()
 
     def _paused_message(self):
-        message = self._tr('paused_status')
-        if message == 'paused_status':
-            message = 'Stopped: {}/{}'
-        return message.format(*self.core.progress)
+        return self._tr('paused_status').format(*self.core.progress)
+
+    def retranslate_ui(self):
+        errors = [error for _, error in self.core.results().values() if error]
+        if self.core.stopping:
+            self.control.show_status(self._tr('stopping_status'))
+        elif self.core.paused:
+            message = self._paused_message()
+            if errors:
+                message += '\n' + '\n'.join(errors[:3])
+            self.control.show_status(message)
+        elif self.core.busy:
+            self.control.show_status(self._processing(*self.core.progress))
+        elif not self.core.get_model_names():
+            self.control.show_status(self._tr('no_model'))
 
     def _processing(self, current, total):
         return self._tr("processing").format(current, total)

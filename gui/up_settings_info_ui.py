@@ -62,7 +62,7 @@ class SettingsInfoUI(QDialog):
         version_label = QLabel(f'v {version}')
         version_label.setObjectName('Text')
         version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        description = QLabel(self._text('info_desc_up', 'Powerful upscaler using neural networks to enlarge photos x2 and x4.'))
+        description = QLabel(self._text('info_desc_up', 'Enlarge images with neural networks at ×2, ×3, ×4 and ×8.'))
         description.setObjectName('Text')
         description.setWordWrap(True)
         content_layout.addWidget(title)
@@ -71,7 +71,7 @@ class SettingsInfoUI(QDialog):
         panel_layout.addWidget(content)
         panel_layout.addStretch()
 
-        btn_close = QPushButton(self._text('btn_close', self._text('info_btn_close', 'Close')))
+        btn_close = QPushButton(self._text('info_btn_close', 'Close'))
         btn_close.setObjectName('runButton')
         btn_close.clicked.connect(self.accept)
         button_layout = QVBoxLayout()

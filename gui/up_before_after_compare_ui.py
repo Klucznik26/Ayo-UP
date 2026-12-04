@@ -4,10 +4,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
+from core.up_settings_logic import SettingsLogic
+
 
 class BeforeAfterCompareUI(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, translate=None):
         super().__init__(parent)
+        self._tr = translate or SettingsLogic.tr
         self._before_path = None
         self._after_path = None
         self._before_pixmap = QPixmap()
@@ -141,7 +144,7 @@ class BeforeAfterCompareUI(QWidget):
         font.setBold(True)
         painter.setFont(font)
         painter.setPen(QColor(255, 255, 255, 220))
-        painter.drawText(draw_rect.adjusted(12, 10, -12, -10), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, "Before")
-        painter.drawText(draw_rect.adjusted(12, 10, -12, -10), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, "After")
+        painter.drawText(draw_rect.adjusted(12, 10, -12, -10), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft, self._tr("compare_before"))
+        painter.drawText(draw_rect.adjusted(12, 10, -12, -10), Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, self._tr("compare_after"))
 
         super().paintEvent(event)
