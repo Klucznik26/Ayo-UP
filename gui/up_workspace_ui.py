@@ -30,6 +30,7 @@ class UpWorkspaceUI(QWidget):
         self.image_upscale_ui = ImageUpscaleUI(
             self, backend=core, translate=translate, settings=settings,
             file_picker=file_picker, directory_picker=directory_picker,
+            theme_provider=theme_provider,
         )
         self.file_drop_ui = FileDropUI(self, translate=translate, theme_provider=theme_provider)
         self.preview_ui = PreviewUI(
