@@ -6,6 +6,8 @@ a window. A host should use one application process per Ayo application.
 API_VERSION = 1
 
 _EXPORTS = {
+    "UpEngineManager": ("core.up_engine_manager", "UpEngineManager"),
+    "UpEngineManagerUI": ("gui.up_engine_manager_ui", "UpEngineManagerUI"),
     "UpCore": ("core.up_core", "UpCore"),
     "UpController": ("gui.up_controller", "UpController"),
     "UpControl": ("gui.up_image_upscale_ui", "ImageUpscaleUI"),
