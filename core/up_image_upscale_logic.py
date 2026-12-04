@@ -11,6 +11,7 @@ from core.up_image_upscale_pipeline import (
     is_engine_available, run_upscale_pipeline, get_supported_scales, get_scale_plan, get_noise_levels,
 )
 from core.up_settings_logic import SettingsLogic
+from core.up_quality_logic import QualityOptions, load_quality
 
 
 class ImageUpscaleLogic:
@@ -66,5 +67,9 @@ class ImageUpscaleLogic:
     @staticmethod
     def process_single_image(input_path: str, output_dir: str, scale: int, *, quality=None) -> str:
         output_path = ImageUpscaleLogic.build_output_path(input_path, output_dir, scale)
+        if quality is None:
+            quality = load_quality(get_active_model_name())
+            if quality.noise not in get_noise_levels():
+                quality = QualityOptions('auto', quality.detail, quality.protect_colors)
         run_upscale_pipeline(input_path, output_path, scale, quality=quality)
         return output_path

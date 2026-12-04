@@ -36,6 +36,7 @@ class UpController(QObject):
         core.item_finished.connect(self._item_finished)
         core.batch_finished.connect(self._batch_finished)
         core.model_changed.connect(self._model_changed)
+        core.quality_changed.connect(self.control._refresh_scales)
 
         state = core.state()
         self._queue_changed(state, False)

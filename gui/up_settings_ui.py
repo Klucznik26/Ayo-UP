@@ -14,8 +14,11 @@ class SettingsUI(QFrame):
     close_requested = Signal()
     language_changed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, core=None, translate=None, theme_provider=None):
         super().__init__(parent)
+        self._core = core
+        self._tr = translate or SettingsLogic.tr
+        self._theme_provider = theme_provider
         self.setObjectName('narrowPanel')
         self._carbon_background = None
         self.setFixedWidth(60)
@@ -33,7 +36,7 @@ class SettingsUI(QFrame):
             button.installEventFilter(self)
         self.btn_logo.clicked.connect(self._open_info)
         self.btn_lang.clicked.connect(self._open_language_selector)
-        self.btn_theme.clicked.connect(self._open_theme_selector)
+        self.btn_theme.clicked.connect(self._open_quality_settings)
         self.btn_close.clicked.connect(self.close_requested.emit)
         layout.addWidget(self.btn_logo, 0, Qt.AlignCenter)
         layout.addItem(QSpacerItem(20, 40, QSizePolicy.Minimum, QSizePolicy.Expanding))
@@ -158,10 +161,34 @@ class SettingsUI(QFrame):
         dialog.language_selected.connect(self._apply_language)
         dialog.exec()
 
-    def _open_theme_selector(self):
+    def _open_quality_settings(self):
+        from gui.up_quality_settings_ui import UpQualitySettingsUI
+        from core.up_quality_logic import load_quality, save_quality
+        from core.up_image_upscale_logic import ImageUpscaleLogic
+        core = self._core
+        if core is not None and (core.busy or core.paused):
+            return
+        if core is not None:
+            options = core.get_quality_options()
+            levels = core.get_noise_levels()
+            apply = core.set_quality_options
+        else:
+            model = ImageUpscaleLogic.get_active_model_name()
+            options = load_quality(model)
+            levels = ImageUpscaleLogic.get_noise_levels()
+            apply = lambda value: save_quality(model, value)
+        dialog = UpQualitySettingsUI(self, options=options, noise_levels=levels,
+                                     theme_action=self._open_theme_selector, apply_action=apply,
+                                     translate=self._tr, theme_provider=self._theme_provider)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
+
+    def _open_theme_selector(self, parent=None):
         from gui.up_theme_selector_ui import ThemeSelectorUI
 
-        dialog = ThemeSelectorUI(self)
+        dialog = ThemeSelectorUI(parent or self)
         dialog.theme_selected.connect(self._apply_theme)
         dialog.exec()
 
@@ -178,8 +205,8 @@ class SettingsUI(QFrame):
             self._carbon_background.setClearColor(background_color(self))
 
     def retranslate_ui(self):
-        tr = SettingsLogic.tr
+        tr = self._tr
         self.btn_lang.setToolTip(tr('settings_language'))
-        self.btn_theme.setToolTip(tr('theme'))
+        self.btn_theme.setToolTip(tr('settings'))
         self.btn_close.setToolTip(tr('exit'))
         self.btn_logo.setToolTip(tr('app_info'))

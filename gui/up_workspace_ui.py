@@ -22,7 +22,8 @@ class UpWorkspaceUI(QWidget):
         self.settings_ui = None
         if with_settings:
             from gui.up_settings_ui import SettingsUI
-            self.settings_ui = SettingsUI(self)
+            self.settings_ui = SettingsUI(self, core=core, translate=translate,
+                                          theme_provider=theme_provider)
         if file_picker is None and (theme_provider is not None or translate is not None):
             file_picker = partial(select_files, theme_provider=theme_provider, translate=translate)
         if directory_picker is None and (theme_provider is not None or translate is not None):
@@ -59,6 +60,12 @@ class UpWorkspaceUI(QWidget):
             if self.settings_ui is not None:
                 core.busy_changed.connect(self.settings_ui.setDisabled)
                 self.settings_ui.setDisabled(core.busy)
+                core.run_state_changed.connect(self._sync_settings_lock)
+                self._sync_settings_lock()
+
+    def _sync_settings_lock(self):
+        if self.settings_ui is not None and self.core is not None:
+            self.settings_ui.btn_theme.setDisabled(self.core.busy or self.core.paused)
 
     def retranslate_ui(self):
         if self.settings_ui is not None:

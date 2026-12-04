@@ -88,7 +88,6 @@ def _correct_cast(reference, image):
     if not any(delta):
         return image
     corrected = image.convertToFormat(QImage.Format.Format_RGBA8888)
-    corrected.detach() if hasattr(corrected, "detach") else None
     data = corrected.bits()
     tables = [bytes(max(0, min(255, v+d)) for v in range(256)) for d in delta]
     # Process one row at a time; the C-level bytes.translate handles the LUT.
