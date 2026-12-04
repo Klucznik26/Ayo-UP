@@ -75,11 +75,14 @@ class ModularWorkspaceTest(unittest.TestCase):
             self.assertFalse(core.can_close())
             self.assertFalse(core.start(2, str(self.root)))
             self.assertFalse(core.load(self.paths))
-            QTimer.singleShot(5000, loop.quit)
+            timer = QTimer()
+            timer.setSingleShot(True)
+            timer.timeout.connect(loop.quit)
+            timer.start(5000)
             loop.exec()
+            timer.stop()
             # Never destroy a running QThread even when the smoke test fails.
             if core.busy:
-                core._thread.quit()
                 core._thread.wait()
                 self.app.processEvents()
                 self.fail("Batch completion signal timed out")
@@ -90,6 +93,36 @@ class ModularWorkspaceTest(unittest.TestCase):
         self.assertEqual(len(core.results()), 2)
         self.assertTrue(core.results()[self.paths[0]][1])
         self.assertTrue(core.results()[self.paths[1]][0])
+
+    def test_repeated_batch_thread_lifecycle(self):
+        core = UpCore()
+        loop = QEventLoop()
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        finished = []
+
+        def done(errors):
+            finished.append(list(errors))
+            loop.quit()
+
+        core.batch_finished.connect(done)
+        with patch.object(ImageUpscaleLogic, "is_model_ready", return_value=True), \
+             patch.object(ImageUpscaleLogic, "process_single_image", return_value="result.png"):
+            self.assertTrue(core.load(self.paths))
+            for iteration in range(10):
+                self.assertTrue(core.start(2, str(self.root)))
+                timer.start(5000)
+                loop.exec()
+                timer.stop()
+                if core.busy:
+                    core._thread.wait()
+                    self.app.processEvents()
+                    self.fail("Batch thread did not finish")
+                self.assertTrue(core.can_close())
+                self.assertEqual(len(finished), iteration+1)
+                self.assertEqual(finished[-1], [])
+                self.app.processEvents()
 
     def test_host_workspace_and_panel_signals(self):
         core = UpCore()
