@@ -38,17 +38,19 @@ def create_carbon_background(panel):
     try:
         from PySide6.QtQuickWidgets import QQuickWidget
 
-        qsb = shutil.which("pyside6-qsb") or shutil.which("qsb")
-        if not qsb:
-            raise RuntimeError("pyside6-qsb / qsb not found")
-        temporary = tempfile.TemporaryDirectory(prefix="ayoup-carbon-")
-        shader = Path(temporary.name) / "material.frag.qsb"
-        subprocess.run(
-            [qsb, "--glsl", "100 es,120,150", "--hlsl", "50",
-             "--msl", "12", "-o", str(shader),
-             str(MATERIAL_ROOT / "material.frag")],
-            check=True, capture_output=True, text=True, timeout=30,
-        )
+        shader = MATERIAL_ROOT / "material.frag.qsb"
+        if not shader.is_file():
+            qsb = shutil.which("pyside6-qsb") or shutil.which("qsb")
+            if not qsb:
+                raise RuntimeError("pyside6-qsb / qsb not found")
+            temporary = tempfile.TemporaryDirectory(prefix="ayoup-carbon-")
+            shader = Path(temporary.name) / "material.frag.qsb"
+            subprocess.run(
+                [qsb, "--glsl", "100 es,120,150", "--hlsl", "50",
+                 "--msl", "12", "-o", str(shader),
+                 str(MATERIAL_ROOT / "material.frag")],
+                check=True, capture_output=True, text=True, timeout=30,
+            )
         view = QQuickWidget(panel)
         view.setObjectName("carbonBackground")
         view.setFocusPolicy(Qt.FocusPolicy.NoFocus)
