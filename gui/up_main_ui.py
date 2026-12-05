@@ -22,7 +22,7 @@ class MainUI(QMainWindow):
         self._central = QWidget()
         self.setCentralWidget(self._central)
         self._layout = QHBoxLayout(self._central)
-        self._layout.setContentsMargins(10, 10, 10, 10)
+        self._layout.setContentsMargins(0, 0, 0, 0)  # Workspace owns the shared 10px outer margin
         self._layout.setSpacing(10)
         self._build_startup_ui()
         self.retranslate_ui()
